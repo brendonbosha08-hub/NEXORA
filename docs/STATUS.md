@@ -17,7 +17,11 @@ _Last updated: 2026-12-05. This page is the source of truth for what works. Noth
 | PWA | Manifest + icons (installable), service worker caching static assets and public pages, offline fallback page, offline banner; learner pages are never cached on the device | build |
 | Security basics | Secrets only in Vercel env; all learning writes server-side with ownership checks; other learners get 404 on someone else's session; zod validation at every action | integration + e2e |
 
+| Integration readiness | Provider-neutral adapter ports (payments, messaging, AI, learning-platform partner), provider catalog with access status, registry with independent `<PREFIX>_MODE` switches (default `disabled`); core proven independent of every provider. **No external provider adapter exists.** See `docs/ECOSYSTEM_INTEGRATION.md` | unit |
+
 ## Not built yet (do not demo as working)
+
+- **Econet ecosystem integrations**: EcoCash payments, Econet A2P/SMS, EcoChat, Akello and zero-rated data are *not integrated*. They wait on confirmed access and commercial agreements. NEXORA has no Econet partnership or affiliation.
 
 - **CAIMEX AI tutoring** — no AI calls exist. All teaching content is pre-written. (Phase 5)
 - **WhatsApp** — no Meta integration, no account linking. UI shows "not available yet". (Phase 7)
