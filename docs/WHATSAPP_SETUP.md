@@ -26,6 +26,13 @@ WhatsApp is a second channel over the **same** learning engine, sessions, master
 - Rate limits are 60 messages per 10 minutes per sender, 8 link attempts per hour, and 6 codes per hour per learner.
 - All credentials are server-side Vercel environment variables. `WHATSAPP_MODE=disabled` switches the channel off.
 
+## Current state (2026-12-05)
+
+- Test mode is on (`WHATSAPP_MODE=sandbox`); the Meta test number **+1 555 185 9850** is registered for the Cloud API.
+- Meta delivers webhooks to the callback URL with the secret `?k=` key (set with the Subscribed Apps API override), because the App Secret was not available.
+- `WHATSAPP_ACCESS_TOKEN` is a 60-day user token that expires on **2027-02-03**. Replace it with a system-user token (step 3 below) before then, and rotate it after the Expo because it was shared in a chat.
+- Learners on the test number: open the chat that Meta's *hello_world* message started (or message the number after it has messaged you), then send `LINK <code>`. Messaging the test number cold from a `wa.me` link can show "isn't on WhatsApp".
+
 ## One-time setup (Meta test number, free)
 
 1. Go to https://developers.facebook.com → **My Apps → Create app**. Choose the use case **Connect with customers through WhatsApp**, then link or create a business portfolio.
@@ -48,7 +55,8 @@ WhatsApp is a second channel over the **same** learning engine, sessions, master
    - Callback URL: `https://nexora-three-delta-37.vercel.app/api/whatsapp/webhook`
    - Verify token: the value of `WHATSAPP_VERIFY_TOKEN`.
    - Click **Verify and save**, then **subscribe to the `messages` field**.
-8. Test it: from an allowed phone, send `hi` to the test number. You should get the NEXORA welcome. Then link from Settings.
+8. Register the number for the Cloud API if Meta shows it as `PENDING` (error 133010 "Account not registered" on send): `POST /<PHONE_NUMBER_ID>/register` with a 6-digit two-step PIN.
+9. Test it: from an allowed phone, send `hi` to the test number. You should get the NEXORA welcome. Then link from Settings.
 
 ## Limits of the test number (sandbox)
 
