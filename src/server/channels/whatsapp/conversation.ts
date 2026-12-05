@@ -4,6 +4,8 @@ import { db } from "@/server/db/client";
 import { learnerProfiles, users } from "@/server/db/schema";
 import { continueSession, EngineError, revealHint, startSession, submitAnswer } from "@/server/learning/engine";
 import { getDashboard, getSessionView } from "@/server/learning/queries";
+import { getStreak } from "@/server/learning/streaks";
+import { DAILY_GOAL } from "@/lib/streak";
 import type { InboundMessage } from "@/server/integrations/ports";
 import { rateLimit } from "@/server/platform/rate-limit";
 import { findLinkedUser, normaliseLinkCode, redeemLinkCode, unlinkWhatsApp, type SenderIds } from "../linking";
@@ -80,8 +82,13 @@ async function learn(learnerId: string): Promise<Reply[]> {
 }
 
 async function progress(learnerId: string): Promise<Reply[]> {
-  const d = await getDashboard(learnerId);
+  const [d, streak] = await Promise.all([getDashboard(learnerId), getStreak(learnerId)]);
   const lines = [`📊 *Your Mastery Passport* — ${d.stats.verified} of ${d.stats.objectives} objectives verified`];
+  lines.push(
+    streak.current
+      ? `🔥 ${streak.current}-day streak · ${Math.min(streak.answersToday, DAILY_GOAL)}/${DAILY_GOAL} questions today`
+      : `✨ Answer ${DAILY_GOAL} questions today to start a streak`,
+  );
   for (const t of d.topics) {
     lines.push("", `*${t.title}* (${t.percent}%)`);
     for (const o of t.objs) lines.push(`• ${o.label}: ${MASTERY_TEXT[o.state]}`);

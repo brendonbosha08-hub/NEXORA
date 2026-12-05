@@ -2,7 +2,9 @@ import { Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { requireUser } from "@/server/auth/session";
-import { getDashboard } from "@/server/learning/queries";
+import { getDashboard, getRevisionItems } from "@/server/learning/queries";
+import { getStreak } from "@/server/learning/streaks";
+import { DAILY_GOAL } from "@/lib/streak";
 import { startTopicAction } from "@/server/learning/actions";
 import { Card, PageSkeleton } from "@/components/ui/card";
 import { ButtonLink } from "@/components/ui/button";
@@ -29,7 +31,7 @@ function greeting() {
 
 async function Dashboard() {
   const user = await requireUser();
-  const d = await getDashboard(user.id);
+  const [d, streak, revision] = await Promise.all([getDashboard(user.id), getStreak(user.id), getRevisionItems(user.id)]);
   const overall = d.topics.length ? Math.round(d.topics.reduce((s, t) => s + t.percent, 0) / d.topics.length) : 0;
 
   return (
@@ -39,6 +41,19 @@ async function Dashboard() {
         <h1 className="text-3xl font-extrabold text-white">{user.displayName} 👋</h1>
         <p className="mt-1 text-ink-300">Keep going — understanding grows one step at a time.</p>
       </div>
+
+      <TodayCard
+        streak={streak}
+        focus={
+          revision[0]
+            ? { text: `Revise “${revision[0].label}” (${revision[0].topicTitle}) first — ${revision[0].why}`, href: "/revision", cta: "Revise now" }
+            : d.activeSession
+              ? { text: `Carry on with ${d.activeSession.topicTitle}.`, href: `/learn/${d.activeSession.id}`, cta: "Resume" }
+              : d.recommended
+                ? { text: `Start ${d.recommended.title} with a short diagnostic.`, href: "/subjects", cta: "Choose a topic" }
+                : { text: "Everything available is verified. Play with the force lab to keep it fresh.", href: "/lab/forces", cta: "Open the lab" }
+        }
+      />
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Card glow className="lg:col-span-2">
@@ -137,6 +152,13 @@ async function Dashboard() {
             )}
           </Card>
           <Card>
+            <h2 className="font-bold text-white">🧪 Force lab</h2>
+            <p className="mt-2 text-sm text-ink-300">Push a cart, change the mass, add friction — and watch Newton&apos;s Second Law happen.</p>
+            <ButtonLink href="/lab/forces" variant="secondary" size="sm" className="mt-3">
+              Open the lab
+            </ButtonLink>
+          </Card>
+          <Card>
             <div className="flex items-center gap-2">
               <WhatsAppIcon className="h-5 w-5 text-ok" />
               <h2 className="font-bold text-white">NEXORA on WhatsApp</h2>
@@ -172,5 +194,61 @@ async function Dashboard() {
         )}
       </Card>
     </div>
+  );
+}
+
+const DAY_LETTER = ["S", "M", "T", "W", "T", "F", "S"];
+
+function TodayCard({
+  streak,
+  focus,
+}: {
+  streak: Awaited<ReturnType<typeof getStreak>>;
+  focus: { text: string; href: string; cta: string };
+}) {
+  const done = Math.min(streak.answersToday, DAILY_GOAL);
+  const goalMet = streak.answersToday >= DAILY_GOAL;
+  return (
+    <Card className="grid gap-5 sm:grid-cols-[auto_1fr] sm:items-center">
+      <div className="flex items-center gap-4">
+        <div className={`flex h-16 w-16 flex-col items-center justify-center rounded-2xl ${streak.current ? "bg-gold-500/15" : "bg-night-800"}`}>
+          <span className="text-2xl leading-none" aria-hidden>
+            {streak.current ? "🔥" : "✨"}
+          </span>
+          <span className="mt-1 text-lg leading-none font-extrabold text-white tabular-nums">{streak.current}</span>
+        </div>
+        <div>
+          <p className="font-bold text-white">
+            {streak.current === 0 ? "Start a streak today" : `${streak.current}-day streak`}
+          </p>
+          <p className="text-xs text-ink-300">
+            {streak.atRisk ? "Answer a question today to keep it going." : streak.best > 1 ? `Best: ${streak.best} days` : "Learn a little every day."}
+          </p>
+          <ol className="mt-2 flex gap-1.5" aria-label="Last 7 days">
+            {streak.week.map((w) => (
+              <li key={w.day} className="flex flex-col items-center gap-1" title={w.day}>
+                <span className={`h-2.5 w-2.5 rounded-full ${w.active ? "bg-gold-400" : "bg-night-600"}`} aria-label={`${w.day}: ${w.active ? "learned" : "no activity"}`} />
+                <span className="text-[9px] text-ink-400">{DAY_LETTER[new Date(`${w.day}T12:00:00Z`).getUTCDay()]}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </div>
+      <div className="sm:border-l sm:border-indigo-glow/15 sm:pl-5">
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-xs font-bold uppercase tracking-[0.18em] text-gold-400">Lesson of the day</p>
+          <p className="text-xs text-ink-300 tabular-nums">
+            {goalMet ? "Daily goal done ✓" : `${done}/${DAILY_GOAL} questions today`}
+          </p>
+        </div>
+        <div className="mt-2">
+          <ProgressBar value={(done / DAILY_GOAL) * 100} label="Daily goal" />
+        </div>
+        <p className="mt-3 text-sm text-ink-100">{focus.text}</p>
+        <ButtonLink href={focus.href} size="sm" variant="secondary" className="mt-3">
+          {focus.cta} <ArrowRight className="h-4 w-4" />
+        </ButtonLink>
+      </div>
+    </Card>
   );
 }

@@ -70,6 +70,12 @@ async function Workspace({ params }: { params: Promise<{ sessionId: string }> })
       </div>
 
       <aside className="space-y-4">
+        {v.topic.slug === "newtons-second-law" && (
+          <Link href="/lab/forces" className="focus-ring surface block p-4 hover:ring-1 hover:ring-cyan-glow/40">
+            <p className="text-sm font-bold text-white">🧪 Try the force lab</p>
+            <p className="mt-1 text-xs text-ink-300">Push a cart, change its mass and see F = ma happen.</p>
+          </Link>
+        )}
         <Card>
           <h2 className="text-sm font-bold text-white">Objectives in this topic</h2>
           <ul className="mt-3 space-y-3">
@@ -88,7 +94,7 @@ async function Workspace({ params }: { params: Promise<{ sessionId: string }> })
             {v.channel.last === "whatsapp" ? "WhatsApp" : "the web app"}. Every answer is saved as it’s checked.
           </p>
           {v.topic.reviewStatus !== "reviewed" && (
-            <p className="mt-2 text-xs text-ink-400">Pilot content — awaiting review by a ZIMSEC Physics teacher.</p>
+            <p className="mt-2 text-xs text-ink-400">Pilot content — awaiting review by a ZIMSEC {v.subject.name} teacher.</p>
           )}
         </Card>
       </aside>

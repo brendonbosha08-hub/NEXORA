@@ -81,3 +81,24 @@ describe("curriculum content", () => {
             }
   });
 });
+
+import { computeStreak, harareDay } from "@/lib/streak";
+
+describe("streaks", () => {
+  it("counts consecutive days ending today or yesterday", () => {
+    expect(computeStreak(["2026-12-03", "2026-12-04", "2026-12-05"], "2026-12-05")).toMatchObject({ current: 3, best: 3, atRisk: false });
+    // nothing yet today: still alive, but at risk
+    expect(computeStreak(["2026-12-03", "2026-12-04"], "2026-12-05")).toMatchObject({ current: 2, atRisk: true });
+    // a missed day breaks it; best remembers the longest run
+    expect(computeStreak(["2026-11-01", "2026-11-02", "2026-11-03", "2026-12-04"], "2026-12-06")).toMatchObject({ current: 0, best: 3 });
+    // across a month boundary
+    expect(computeStreak(["2026-11-30", "2026-12-01"], "2026-12-01").current).toBe(2);
+    const w = computeStreak(["2026-12-05"], "2026-12-05").week;
+    expect(w).toHaveLength(7);
+    expect(w.at(-1)).toEqual({ day: "2026-12-05", active: true });
+  });
+  it("uses Zimbabwe's calendar day", () => {
+    expect(harareDay(new Date("2026-12-05T21:30:00Z"))).toBe("2026-12-05");
+    expect(harareDay(new Date("2026-12-05T22:30:00Z"))).toBe("2026-12-06");
+  });
+});
