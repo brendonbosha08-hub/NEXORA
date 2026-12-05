@@ -8,10 +8,13 @@ export function WhatsAppLink({
   linked,
   number,
   minor,
+  preview = false,
 }: {
   linked: { linkedAt: string; lastInboundAt: string | null } | null;
   number: string | null;
   minor: boolean;
+  /** WhatsApp is not switched on: show the controls, disabled, so learners see what is coming */
+  preview?: boolean;
 }) {
   const [state, action] = useActionState(createLinkCodeAction, undefined);
 
@@ -55,6 +58,7 @@ export function WhatsAppLink({
 
   return (
     <form action={action} className="mt-3 space-y-3 text-sm">
+      <fieldset disabled={preview} className={preview ? "space-y-3 opacity-60" : "space-y-3"}>
       <label className="flex items-start gap-2 text-ink-300">
         <input type="checkbox" name="consent" className="mt-1 accent-[#f5b31a]" required />
         <span>
@@ -68,9 +72,11 @@ export function WhatsAppLink({
           {state.error}
         </p>
       )}
-      <SubmitButton size="sm" pendingText="Creating code…">
+      <SubmitButton size="sm" pendingText="Creating code…" disabled={preview}>
         Get a link code
       </SubmitButton>
+      </fieldset>
+      {preview && <p className="text-xs text-ink-400">This button will work once NEXORA’s WhatsApp number is live.</p>}
     </form>
   );
 }

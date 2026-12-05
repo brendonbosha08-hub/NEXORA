@@ -142,8 +142,12 @@ async function Dashboard() {
               <h2 className="font-bold text-white">NEXORA on WhatsApp</h2>
             </div>
             <p className="mt-2 text-sm text-ink-300">
-              Continue the same lessons on WhatsApp. <span className="text-gold-400">Coming in the next release</span> — not connected yet.
+              Continue the same lessons on WhatsApp — same progress, same Mastery Passport.{" "}
+              <span className="text-gold-400">Work in progress</span> — not connected yet.
             </p>
+            <ButtonLink href="/settings" variant="secondary" size="sm" className="mt-3">
+              WhatsApp linking
+            </ButtonLink>
           </Card>
         </div>
       </div>

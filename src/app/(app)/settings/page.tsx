@@ -54,9 +54,12 @@ async function Settings() {
               minor={profile?.ageBand === "13-15"}
             />
           ) : (
-            <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-gold-500/10 px-3 py-1 text-xs font-semibold text-gold-400">
-              <LockIcon className="h-3.5 w-3.5" /> Not available yet — WhatsApp is not switched on for this deployment
-            </p>
+            <>
+              <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-gold-500/10 px-3 py-1 text-xs font-semibold text-gold-400">
+                <LockIcon className="h-3.5 w-3.5" /> Work in progress — WhatsApp linking is being connected
+              </p>
+              <WhatsAppLink linked={null} number={null} minor={profile?.ageBand === "13-15"} preview />
+            </>
           )}
         </Card>
 
