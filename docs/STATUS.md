@@ -1,0 +1,35 @@
+# NEXORA — Build status
+
+_Last updated: 2026-12-05. This page is the source of truth for what works. Nothing not listed under "Working" should be claimed in a demo._
+
+## Working (tested)
+
+| Area | What works | Evidence |
+|---|---|---|
+| Platform | Next.js 16 on Vercel, Neon Postgres (Frankfurt) via Vercel Marketplace, migrations + idempotent curriculum seed on every deploy, `/api/health` | build, health check |
+| Accounts | Username + password registration (no phone/email needed), scrypt hashing, server-side sessions (httpOnly cookie, 14-day expiry), sign-in rate limiting, under-16 guardian consent recorded, consent + audit records | e2e |
+| Onboarding & profile | Form, language preference, goals, confidence, study preference; learning profile (strengths/gaps from evidence); settings | e2e |
+| Curriculum | Physics → Forces and motion → **Newton's Second Law**: 3 objectives, 6 misconceptions, 18 content chunks (explanations, Zimbabwean local examples, worked examples, remediation), 19 questions; structural validator | unit |
+| Learning engine (no AI) | Session state machine: diagnose → plan → teach → practise → remediate/adapt → verify → next objective; one active session per topic, resumable; recorded lesson plans with a plain-language reason | integration + e2e |
+| Assessment | Deterministic scoring (MCQ keys, numeric with tolerance, units/decimal-comma parsing); misconception detection from tagged distractors and known wrong values; idempotent answers (client answer id); hint ladder (hinted answers are non-independent) | unit + integration |
+| Mastery | Versioned deterministic rules (`mastery-rules-2026.1`), recomputable from evidence; mastery events with reason + evidence answer ids; spaced review scheduling | unit + integration |
+| Screens | Landing, register, sign-in, onboarding, dashboard, subjects, topic explorer, tutoring workspace, Mastery Passport, revision centre, profile, settings, privacy notice, 404/error/loading states | e2e (mobile 390px + desktop 1280px) |
+| PWA | Manifest + icons (installable), service worker caching static assets and public pages, offline fallback page, offline banner; learner pages are never cached on the device | build |
+| Security basics | Secrets only in Vercel env; all learning writes server-side with ownership checks; other learners get 404 on someone else's session; zod validation at every action | integration + e2e |
+
+## Not built yet (do not demo as working)
+
+- **CAIMEX AI tutoring** — no AI calls exist. All teaching content is pre-written. (Phase 5)
+- **WhatsApp** — no Meta integration, no account linking. UI shows "not available yet". (Phase 7)
+- **Mathematics content** — topics are listed as "In preparation".
+- Shona / Ndebele lesson content (preference is stored; UI and lessons are English).
+- Saved-lessons offline mode and offline answer outbox.
+- Data download and account deletion (planned; noted in Settings).
+- Teacher/admin review tools; content is a **pilot draft pending review by a ZIMSEC Physics teacher**.
+- Monitoring/alerting beyond Vercel's built-in logs.
+
+## Known limitations
+
+- Mastery thresholds are pilot values (2 of last 3 independent correct; verification by a fresh question in the same session). They must be calibrated with teachers; the blueprint's "verification in a later session" spacing is not enforced yet.
+- Neon preview branches: the integration also sets the database for Vercel *preview* deployments. Only the production branch deploys today; before using preview deployments, enable Neon preview branching so previews never write to live learner data.
+- Rate limits are per-IP; learners behind one school NAT share the registration limit (10 accounts/hour).

@@ -1,0 +1,173 @@
+import { Suspense } from "react";
+import Link from "next/link";
+import type { Metadata } from "next";
+import { requireUser } from "@/server/auth/session";
+import { getDashboard } from "@/server/learning/queries";
+import { startTopicAction } from "@/server/learning/actions";
+import { Card, PageSkeleton } from "@/components/ui/card";
+import { ButtonLink } from "@/components/ui/button";
+import { SubmitButton } from "@/components/ui/submit-button";
+import { ProgressBar, ProgressRing } from "@/components/ui/progress";
+import { MasteryBadge, MASTERY_LABEL } from "@/components/learning/mastery-badge";
+import { ArrowRight, RepeatIcon, SparkIcon, WhatsAppIcon } from "@/components/ui/icons";
+import { timeAgo } from "@/lib/time";
+
+export const metadata: Metadata = { title: "Dashboard" };
+
+export default function DashboardPage() {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <Dashboard />
+    </Suspense>
+  );
+}
+
+function greeting() {
+  const h = new Date().getUTCHours() + 2; // Zimbabwe is UTC+2
+  return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+}
+
+async function Dashboard() {
+  const user = await requireUser();
+  const d = await getDashboard(user.id);
+  const overall = d.topics.length ? Math.round(d.topics.reduce((s, t) => s + t.percent, 0) / d.topics.length) : 0;
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <p className="text-sm text-ink-300">{greeting()},</p>
+        <h1 className="text-3xl font-extrabold text-white">{user.displayName} 👋</h1>
+        <p className="mt-1 text-ink-300">Keep going — understanding grows one step at a time.</p>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Card glow className="lg:col-span-2">
+          <p className="text-xs font-bold uppercase tracking-[0.18em] text-gold-400">
+            {d.activeSession ? "Continue learning" : "Recommended next"}
+          </p>
+          {d.activeSession ? (
+            <>
+              <h2 className="mt-2 text-xl font-bold text-white">{d.activeSession.topicTitle}</h2>
+              <p className="mt-1 text-sm text-ink-300">
+                Last active {timeAgo(d.activeSession.lastActivityAt)} on {d.activeSession.lastChannel === "whatsapp" ? "WhatsApp" : "the web app"}.
+                Your place is saved.
+              </p>
+              <ButtonLink href={`/learn/${d.activeSession.id}`} className="mt-5">
+                Resume session <ArrowRight className="h-5 w-5" />
+              </ButtonLink>
+            </>
+          ) : d.recommended ? (
+            <>
+              <h2 className="mt-2 text-xl font-bold text-white">{d.recommended.title}</h2>
+              <p className="mt-1 text-sm text-ink-300">
+                Start with a short diagnostic. NEXORA will find what you already know and teach the gaps.
+              </p>
+              <form action={startTopicAction} className="mt-5">
+                <input type="hidden" name="topicId" value={d.recommended.topicId} />
+                <SubmitButton pendingText="Starting…">
+                  Start learning <ArrowRight className="h-5 w-5" />
+                </SubmitButton>
+              </form>
+            </>
+          ) : (
+            <>
+              <h2 className="mt-2 text-xl font-bold text-white">Everything available is verified 🎉</h2>
+              <p className="mt-1 text-sm text-ink-300">Check the revision centre to keep it secure.</p>
+            </>
+          )}
+        </Card>
+
+        <Card className="flex items-center gap-5">
+          <ProgressRing value={overall} label="overall progress" />
+          <div>
+            <p className="text-sm font-semibold text-white">Mastery summary</p>
+            <p className="mt-1 text-sm text-ink-300">
+              <span className="font-bold text-ok">{d.stats.verified}</span> of {d.stats.objectives} objectives verified
+            </p>
+            <p className="text-sm text-ink-300">
+              {d.stats.answers} answers{d.stats.accuracy !== null ? ` · ${d.stats.accuracy}% correct` : ""}
+            </p>
+          </div>
+        </Card>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Card className="lg:col-span-2">
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="font-bold text-white">Topic progress</h2>
+            <Link href="/progress" className="focus-ring rounded text-sm text-cyan-glow hover:underline">
+              Mastery Passport →
+            </Link>
+          </div>
+          <ul className="space-y-5">
+            {d.topics.map((t) => (
+              <li key={t.id}>
+                <div className="mb-2 flex items-center justify-between gap-3">
+                  <span className="font-semibold text-ink-100">{t.title}</span>
+                  <span className="text-sm text-ink-300">{t.percent}%</span>
+                </div>
+                <ProgressBar value={t.percent} label={`${t.title} progress`} />
+                <ul className="mt-3 flex flex-wrap gap-2">
+                  {t.objs.map((o) => (
+                    <li key={o.id} className="flex items-center gap-2 rounded-full bg-night-800/80 py-1 pr-1 pl-3 text-xs text-ink-200">
+                      {o.label} <MasteryBadge state={o.state} />
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            ))}
+          </ul>
+        </Card>
+
+        <div className="space-y-4">
+          <Card>
+            <div className="flex items-center gap-2">
+              <RepeatIcon className="h-5 w-5 text-cyan-glow" />
+              <h2 className="font-bold text-white">Revision due</h2>
+            </div>
+            <p className="mt-2 text-sm text-ink-300">
+              {d.revisionCount === 0
+                ? "Nothing due right now. Weak topics and spaced reviews will appear here."
+                : `${d.revisionCount} objective${d.revisionCount === 1 ? "" : "s"} need${d.revisionCount === 1 ? "s" : ""} attention.`}
+            </p>
+            {d.revisionCount > 0 && (
+              <ButtonLink href="/revision" variant="secondary" size="sm" className="mt-4">
+                Open revision centre
+              </ButtonLink>
+            )}
+          </Card>
+          <Card>
+            <div className="flex items-center gap-2">
+              <WhatsAppIcon className="h-5 w-5 text-ok" />
+              <h2 className="font-bold text-white">NEXORA on WhatsApp</h2>
+            </div>
+            <p className="mt-2 text-sm text-ink-300">
+              Continue the same lessons on WhatsApp. <span className="text-gold-400">Coming in the next release</span> — not connected yet.
+            </p>
+          </Card>
+        </div>
+      </div>
+
+      <Card>
+        <div className="mb-3 flex items-center gap-2">
+          <SparkIcon className="h-5 w-5 text-gold-400" />
+          <h2 className="font-bold text-white">Recent activity</h2>
+        </div>
+        {d.events.length === 0 ? (
+          <p className="text-sm text-ink-300">No activity yet. Your mastery changes will appear here, with the reason for each one.</p>
+        ) : (
+          <ul className="divide-y divide-indigo-glow/10">
+            {d.events.map((e) => (
+              <li key={e.id} className="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between">
+                <span className="text-sm text-ink-200">
+                  <span className="font-semibold text-white">{e.label}</span>: {MASTERY_LABEL[e.fromState]} → <MasteryBadge state={e.toState} />
+                </span>
+                <span className="text-xs text-ink-400">{timeAgo(e.createdAt)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+    </div>
+  );
+}

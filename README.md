@@ -1,36 +1,47 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# NEXORA
 
-## Getting Started
+> We don't just give you answers. We help you understand.
 
-First, run the development server:
+A personalised learning platform for Zimbabwean ZIMSEC O-Level learners, starting with Physics and Mathematics.
+See [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md) for the full architecture and roadmap, and
+[`docs/STATUS.md`](docs/STATUS.md) for what is built and what is not.
+
+## Stack
+
+Next.js 16 (App Router, Cache Components) · TypeScript · Tailwind CSS v4 · Drizzle ORM · Neon PostgreSQL (via Vercel Marketplace) · Vercel
+
+## Run locally
 
 ```bash
+npm install
+cp .env.example .env.local          # or: vercel env pull .env.local
+npm run db:migrate && npm run db:seed
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Tests
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+npm test                 # unit (mastery rules, scoring, content) + integration (learning engine on Postgres)
+npm run build && npm start -- -p 3100 &
+BASE_URL=http://localhost:3100 npm run test:e2e   # full learner journey in Chromium
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Integration tests use `TEST_DATABASE_URL` (default `postgres://postgres@localhost:5433/nexora_test`).
 
-## Learn More
+## Deploying
 
-To learn more about Next.js, take a look at the following resources:
+Vercel runs `npm run vercel-build`: migrations → idempotent curriculum seed → `next build`.
+Database credentials come only from Vercel environment variables, never from the repository.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Layout
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```
+content/            versioned curriculum (pilot draft, pending teacher review) + validator
+drizzle/            SQL migrations
+scripts/            migrate, seed
+src/app/            routes: (public) landing/auth, onboarding, (app) learner workspace
+src/components/     design system (ui/), layout/, learning/
+src/server/         auth/, db/, learning/ (engine, mastery rules, scoring, queries), platform/
+tests/              unit/, integration/, e2e/
+```

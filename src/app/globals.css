@@ -1,26 +1,90 @@
 @import "tailwindcss";
+@import "katex/dist/katex.min.css";
+
+/* NEXORA Intelligence — midnight navy, deep-blue surfaces, indigo/cyan highlights, warm gold actions */
+@theme {
+  --color-night-950: #050817;
+  --color-night-900: #080d24;
+  --color-night-800: #0d1533;
+  --color-night-700: #132048;
+  --color-night-600: #1b2b5e;
+  --color-night-500: #2a3d7a;
+  --color-ink-100: #eef2ff;
+  --color-ink-200: #c9d3f2;
+  --color-ink-300: #9aa8d6;
+  --color-ink-400: #7181b5;
+  --color-indigo-glow: #6d6bff;
+  --color-cyan-glow: #2fd6f5;
+  --color-gold-400: #ffc93d;
+  --color-gold-500: #f5b31a;
+  --color-gold-600: #d99a06;
+  --color-ok: #34d399;
+  --color-warn: #fbbf24;
+  --color-bad: #f87171;
+  --color-zim-green: #319208;
+  --color-zim-yellow: #ffd200;
+  --color-zim-red: #de2010;
+
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --radius-card: 1.25rem;
+}
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: dark;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  background: var(--color-night-950);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  color: var(--color-ink-100);
+  background:
+    radial-gradient(1200px 600px at 85% -10%, rgb(47 214 245 / 0.10), transparent 60%),
+    radial-gradient(900px 500px at -10% 10%, rgb(109 107 255 / 0.14), transparent 60%),
+    var(--color-night-950);
+  background-attachment: fixed;
+}
+
+@layer components {
+  .surface {
+    background: linear-gradient(180deg, rgb(19 32 72 / 0.72), rgb(13 21 51 / 0.72));
+    border: 1px solid rgb(109 107 255 / 0.18);
+    border-radius: var(--radius-card);
+    backdrop-filter: blur(8px);
+  }
+  .surface-glow {
+    box-shadow: 0 0 0 1px rgb(47 214 245 / 0.25), 0 10px 40px -10px rgb(47 214 245 / 0.25);
+  }
+  .text-gradient {
+    background: linear-gradient(90deg, var(--color-indigo-glow), var(--color-cyan-glow));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .zim-ribbon {
+    background: linear-gradient(
+      90deg,
+      var(--color-zim-green) 0 25%,
+      var(--color-zim-yellow) 25% 50%,
+      var(--color-zim-red) 50% 75%,
+      #000 75% 100%
+    );
+  }
+  .focus-ring {
+    @apply outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow focus-visible:ring-offset-2 focus-visible:ring-offset-night-900;
+  }
+  .prose-nexora p { @apply leading-relaxed text-ink-200; }
+  .prose-nexora p + p, .prose-nexora p + ul, .prose-nexora ul + p { @apply mt-3; }
+  .prose-nexora strong { @apply font-semibold text-ink-100; }
+  .prose-nexora ul { @apply list-disc space-y-1.5 pl-5 text-ink-200 marker:text-cyan-glow; }
+  .prose-nexora .katex { font-size: 1.06em; color: var(--color-ink-100); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-motion="reduced"] *::after {
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
 }
