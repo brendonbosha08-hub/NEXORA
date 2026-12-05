@@ -6,6 +6,7 @@ import { classActivity, getClassInsights, teacherClasses, type ClassInsights } f
 import { Card, EmptyState, PageSkeleton, SectionTitle } from "@/components/ui/card";
 import { LiveRefresh } from "@/components/layout/live-refresh";
 import { timeAgo } from "@/lib/time";
+import { SAMPLE_SIMULATED_COUNT } from "@/server/classes/sample";
 
 export const metadata: Metadata = { title: "Teacher view" };
 
@@ -76,6 +77,12 @@ async function Teach({ searchParams }: { searchParams: PageProps<"/teach">["sear
         </p>
       )}
 
+      {data.cls.isSample && data.totals.simulated < SAMPLE_SIMULATED_COUNT && (
+        <p role="status" className="rounded-xl border border-cyan-glow/30 bg-cyan-glow/10 px-4 py-3 text-sm text-ink-100">
+          The simulated learners are still working through their lessons ({data.totals.simulated} of {SAMPLE_SIMULATED_COUNT} so far). This page
+          updates by itself.
+        </p>
+      )}
       <Totals d={data} />
       {data.plan && <Plan plan={data.plan} />}
 

@@ -3,6 +3,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { refresh } from "next/cache";
+import { after } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/server/db/client";
@@ -11,6 +12,7 @@ import { createSession, requireUser } from "@/server/auth/session";
 import { rateLimit } from "@/server/platform/rate-limit";
 import { audit } from "@/server/platform/audit";
 import { createDemoAccount } from "./demo";
+import { ensureSampleClass } from "./sample";
 
 export async function startDemoAction(formData: FormData) {
   const kind = formData.get("kind") === "teacher" ? "teacher" : "learner";
@@ -18,6 +20,8 @@ export async function startDemoAction(formData: FormData) {
   if (!(await rateLimit(`demo:${ip}`, 30, 3600))) redirect("/?demo=busy");
   const userId = await createDemoAccount(kind);
   await createSession(userId);
+  // first demo after a deploy builds the sample class in the background (no-op once built)
+  after(() => ensureSampleClass().catch((e) => console.error("[sample-class]", e)));
   redirect(kind === "teacher" ? "/teach" : "/dashboard");
 }
 

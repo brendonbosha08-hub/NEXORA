@@ -1,6 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, lt } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import * as s from "@/server/db/schema";
 import { continueSession, startSession, submitAnswer } from "@/server/learning/engine";
@@ -13,6 +13,7 @@ import { getSessionView } from "@/server/learning/queries";
  * this class too, so a judge's own answers show up in the teacher view.
  */
 export const SAMPLE_CLASS_CODE = "DEMO4B";
+export const SAMPLE_SIMULATED_COUNT = 12;
 export const SAMPLE_CLASS_NAME = "Form 4B · Expo sample class";
 /** bump to rebuild the simulated learners */
 const SAMPLE_VERSION = "2026-12-sample-1";
@@ -109,27 +110,60 @@ export async function sampleClassId(): Promise<string> {
   return again.id;
 }
 
-/** Builds (or rebuilds after a version bump) the simulated learners of the sample class. Idempotent. */
+const marker = `sim_${SAMPLE_VERSION}`.slice(0, 24);
+
+async function isBuilt() {
+  const sims = await db.select({ username: s.users.username }).from(s.users).where(eq(s.users.accountKind, "simulated"));
+  return sims.length >= PERSONAS.length && sims.every((u) => u.username.startsWith(marker));
+}
+
+/**
+ * Builds (or rebuilds after a version bump) the simulated learners of the sample class. Idempotent and
+ * safe to call concurrently: one caller claims the build (a row in integration_events), others return.
+ * Called in the background after a demo starts, so it never slows a deploy or a page.
+ */
 export async function ensureSampleClass(log: (m: string) => void = () => {}) {
   const classId = await sampleClassId();
-  const marker = `sim_${SAMPLE_VERSION}`;
-  const sims = await db
-    .select({ id: s.users.id, username: s.users.username })
-    .from(s.users)
-    .where(eq(s.users.accountKind, "simulated"));
-  if (sims.length >= PERSONAS.length && sims.every((u) => u.username.startsWith(marker.slice(0, 24)))) {
+  if (await isBuilt()) {
     log("sample class already built");
     return classId;
   }
-  if (sims.length) await db.delete(s.users).where(inArray(s.users.id, sims.map((u) => u.id)));
+  const claimKey = { provider: "nexora", eventId: `sample-class:${SAMPLE_VERSION}` };
+  // a claim older than 10 minutes is treated as a crashed build and taken over
+  await db
+    .delete(s.integrationEvents)
+    .where(and(eq(s.integrationEvents.provider, claimKey.provider), eq(s.integrationEvents.eventId, claimKey.eventId), lt(s.integrationEvents.receivedAt, new Date(Date.now() - 10 * 60_000))));
+  const [claim] = await db
+    .insert(s.integrationEvents)
+    .values({ ...claimKey, kind: "sample_class_build", status: "received" })
+    .onConflictDoNothing()
+    .returning({ id: s.integrationEvents.id });
+  if (!claim) {
+    log("another build is running");
+    return classId;
+  }
+  try {
+    const sims = await db.select({ id: s.users.id }).from(s.users).where(eq(s.users.accountKind, "simulated"));
+    if (sims.length) await db.delete(s.users).where(inArray(s.users.id, sims.map((u) => u.id)));
+    const available = await db.select().from(s.topics).where(eq(s.topics.status, "available"));
+    // learners are independent, so build a few at a time
+    for (let i = 0; i < PERSONAS.length; i += 4)
+      await Promise.all(PERSONAS.slice(i, i + 4).map((p, j) => buildOne(classId, available, p, i + j, log)));
+    await db.update(s.integrationEvents).set({ status: "processed", processedAt: new Date() }).where(eq(s.integrationEvents.id, claim.id));
+  } catch (err) {
+    await db.delete(s.integrationEvents).where(eq(s.integrationEvents.id, claim.id));
+    throw err;
+  }
+  return classId;
+}
 
-  const available = await db.select().from(s.topics).where(eq(s.topics.status, "available"));
-  for (const [i, p] of PERSONAS.entries()) {
+async function buildOne(classId: string, available: { id: string }[], p: Persona, i: number, log: (m: string) => void) {
+  {
     const rand = rng(1000 + i);
     const [u] = await db
       .insert(s.users)
       .values({
-        username: `${marker.slice(0, 24)}_${i}`,
+        username: `${marker}_${i}`,
         displayName: p.name,
         passwordHash: "!simulated-no-login",
         accountKind: "simulated",
@@ -140,14 +174,4 @@ export async function ensureSampleClass(log: (m: string) => void = () => {}) {
     for (const t of available) await play(u.id, t.id, p, rand);
     log(`simulated ${p.name}`);
   }
-  return classId;
-}
-
-/** True when this learner is a member of the given class. */
-export async function isMember(classId: string, learnerId: string) {
-  const r = await db
-    .select({ id: s.classMembers.learnerId })
-    .from(s.classMembers)
-    .where(and(eq(s.classMembers.classId, classId), eq(s.classMembers.learnerId, learnerId)));
-  return r.length > 0;
 }
