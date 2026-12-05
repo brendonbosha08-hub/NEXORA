@@ -20,11 +20,19 @@ describe("parseNumericAnswer", () => {
     ["1/2", 0.5],
     ["-4", -4],
     ["0,333", 0.333],
+    ["x = 4", 4],
+    ["x=-2.5", -2.5],
+    ["$3", 3],
+    ["US$ 15", 15],
+    ["3 dollars", 3],
+    ["5 years", 5],
+    ["8 m", 8],
+    ["25 learners", 25],
   ])("%s → %s", (raw, expected) => {
     expect(parseNumericAnswer(raw)).toBeCloseTo(expected, 6);
   });
 
-  it.each(["", "abc", "two", "3 + 4", "1/0"])("rejects %s", (raw) => {
+  it.each(["", "abc", "two", "3 + 4", "1/0", "no idea", "x = ?"])("rejects %s", (raw) => {
     expect(parseNumericAnswer(raw)).toBeNull();
   });
 });

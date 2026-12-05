@@ -8,8 +8,12 @@ import type { NumericKey } from "@/server/db/schema";
 export function parseNumericAnswer(raw: string): number | null {
   let s = raw.trim().toLowerCase();
   if (!s) return null;
+  // drop a leading "x =" and currency signs: "x = 4", "$3", "US$15"
+  s = s.replace(/^[a-z]\s*=\s*/, "").replace(/^(us\s*)?\$\s*/, "").trim();
+  // drop trailing words learners add in context: "3 dollars", "5 years", "8 m"
+  s = s.replace(/\s*(dollars?|usd|years?( old)?|yrs|metres?|meters?|cm|learners?|people)\s*$/i, "").trim();
   // drop trailing units (letters, /, ², ^, spaces after the number)
-  s = s.replace(/(newtons?|n|kg|m\s*\/\s*s\s*(\^?\s*2|²)?|m\/s|ms-2|ms⁻²)\s*$/i, "").trim();
+  s = s.replace(/(newtons?|n|kg|m|m\s*\/\s*s\s*(\^?\s*2|²)?|m\/s|ms-2|ms⁻²)\s*$/i, "").trim();
   // thousands separators written as spaces: "3 000" or "10 000"
   if (/^-?\d{1,3}( \d{3})+([.,]\d+)?$/.test(s)) s = s.replace(/ /g, "");
   // simple fraction

@@ -169,7 +169,7 @@ export async function getSessionView(learnerId: string, sessionId: string) {
         phase: a.phase,
         stem: q.stem,
         yourAnswer: q.type === "numeric" && !/[a-zµ]/i.test(a.rawAnswer) ? `${a.rawAnswer} ${q.numericKey?.unit ?? ""}`.trim() : a.rawAnswer,
-        correctAnswer: q.type === "mcq" ? `${correctOption?.label}. ${correctOption?.body}` : `${q.numericKey?.value} ${q.numericKey?.unit}`,
+        correctAnswer: q.type === "mcq" ? `${correctOption?.label}. ${correctOption?.body}` : `${q.numericKey?.value} ${q.numericKey?.unit ?? ""}`.trim(),
         isCorrect: a.isCorrect,
         independent: a.independent,
         hintsUsed: a.hintsUsed,

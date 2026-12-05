@@ -6,6 +6,34 @@ import { OfflineBanner } from "@/components/layout/offline-banner";
 import { getCurrentUser } from "@/server/auth/session";
 import { signOutAction } from "@/server/auth/actions";
 
+/** Teacher shortcut + demo notice; streams in behind Suspense because it reads the session. */
+async function AccountExtras({ place }: { place: "sidebar" | "top" }) {
+  const user = await getCurrentUser();
+  if (!user) return null;
+  const teacher = user.role === "teacher" || user.role === "admin";
+  if (place === "sidebar")
+    return teacher ? (
+      <Link href="/teach" className="focus-ring mt-4 flex items-center gap-2 rounded-xl border border-gold-500/30 bg-gold-500/10 px-3 py-2.5 text-sm font-semibold text-gold-400 hover:bg-gold-500/15">
+        🍎 Teacher view
+      </Link>
+    ) : null;
+  if (user.accountKind !== "demo") return null;
+  return (
+    <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-gold-500/25 bg-gold-500/10 px-4 py-2 text-center text-xs text-gold-400">
+      <span>
+        <strong>Demo account</strong> · everything you do is real and saved, and deleted after 24 hours.
+      </span>
+      {teacher ? (
+        <Link href="/teach" className="font-semibold underline underline-offset-2 lg:hidden">
+          Teacher view
+        </Link>
+      ) : (
+        <span className="text-ink-300">Your answers also appear in the sample class&apos;s teacher view.</span>
+      )}
+    </div>
+  );
+}
+
 async function UserChip() {
   const user = await getCurrentUser();
   if (!user) return null;
@@ -33,6 +61,9 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
           <Logo />
         </Link>
         <SidebarNav />
+        <Suspense fallback={null}>
+          <AccountExtras place="sidebar" />
+        </Suspense>
         <div className="mt-auto border-t border-indigo-glow/15 pt-4">
           <Suspense fallback={<div className="h-9" />}>
             <UserChip />
@@ -48,6 +79,9 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
             Settings
           </Link>
         </header>
+        <Suspense fallback={null}>
+          <AccountExtras place="top" />
+        </Suspense>
         <OfflineBanner />
         <main id="main" className="mx-auto w-full max-w-5xl flex-1 px-4 pt-6 pb-28 sm:px-6 lg:px-10 lg:pt-10 lg:pb-12">
           {children}

@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "vercel-build": "tsx scripts/migrate.ts && tsx scripts/seed.ts && next build",
+    "vercel-build": "tsx scripts/migrate.ts && tsx scripts/seed.ts && tsx --conditions=react-server scripts/sample-class.ts && next build",
     "start": "next start",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
@@ -14,7 +14,8 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx scripts/migrate.ts",
     "db:seed": "tsx scripts/seed.ts",
-    "content:check": "tsx -e \"import {validateCatalog} from './content/validate'; import {catalog} from './content/catalog'; const p=validateCatalog(catalog); if(p.length){console.error(p.join('\\\\n'));process.exit(1)} console.log('content ok')\""
+    "content:check": "tsx -e \"import {validateCatalog} from './content/validate'; import {catalog} from './content/catalog'; const p=validateCatalog(catalog); if(p.length){console.error(p.join('\\\\n'));process.exit(1)} console.log('content ok')\"",
+    "db:sample": "tsx --conditions=react-server scripts/sample-class.ts"
   },
   "dependencies": {
     "@vercel/functions": "^3.12.1",

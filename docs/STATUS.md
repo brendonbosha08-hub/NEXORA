@@ -9,7 +9,7 @@ _Last updated: 2026-12-05. This page is the source of truth for what works. Noth
 | Platform | Next.js 16 on Vercel, Neon Postgres (Frankfurt) via Vercel Marketplace, migrations + idempotent curriculum seed on every deploy, `/api/health` | build, health check |
 | Accounts | Username + password registration (no phone/email needed), scrypt hashing, server-side sessions (httpOnly cookie, 14-day expiry), sign-in rate limiting, under-16 guardian consent recorded, consent + audit records | e2e |
 | Onboarding & profile | Form, language preference, goals, confidence, study preference; learning profile (strengths/gaps from evidence); settings | e2e |
-| Curriculum | Physics → Forces and motion → **Newton's Second Law**: 3 objectives, 6 misconceptions, 18 content chunks (explanations, Zimbabwean local examples, worked examples, remediation), 19 questions; structural validator | unit |
+| Curriculum | Physics → Forces and motion → **Newton's Second Law** (3 objectives, 6 misconceptions, 19 questions) and Mathematics → Algebra → **Linear equations** (3 objectives, 6 misconceptions, 22 questions: inverse operations, brackets/both sides, forming equations from Zimbabwean contexts); explanations, local examples, worked examples, remediation for every misconception; structural validator. Both are pilot drafts pending teacher review | unit |
 | Learning engine (no AI) | Session state machine: diagnose → plan → teach → practise → remediate/adapt → verify → next objective; one active session per topic, resumable; recorded lesson plans with a plain-language reason | integration + e2e |
 | Assessment | Deterministic scoring (MCQ keys, numeric with tolerance, units/decimal-comma parsing); misconception detection from tagged distractors and known wrong values; idempotent answers (client answer id); hint ladder (hinted answers are non-independent) | unit + integration |
 | Mastery | Versioned deterministic rules (`mastery-rules-2026.1`), recomputable from evidence; mastery events with reason + evidence answer ids; spaced review scheduling | unit + integration |
@@ -17,6 +17,8 @@ _Last updated: 2026-12-05. This page is the source of truth for what works. Noth
 | PWA | Manifest + icons (installable), service worker caching static assets and public pages, offline fallback page, offline banner; learner pages are never cached on the device | build |
 | Security basics | Secrets only in Vercel env; all learning writes server-side with ownership checks; other learners get 404 on someone else's session; zod validation at every action | integration + e2e |
 
+| One-tap demo | "Try as a learner" / "Try as a teacher" on the home page: a fresh, passwordless demo account per tap (no sign-up), deleted with all its data after 24 h; demo banner in the app | integration + browser |
+| Teacher view (`/teach`) | Class misconception map (who showed each misconception, still held vs resolved), "suggested for tomorrow" re-teach plan linked to the remediation note, objective mastery across the class, learners flagged for support, live feed of mastery changes (auto-refresh). All numbers come from recorded evidence. Learners join a class with a code in Settings and can leave. **Sample class `DEMO4B`**: 12 *simulated* learners (labelled "sim") answer through the real engine at deploy time; demo learners join it, so a judge's answers appear in the teacher view. Real teacher sign-up is not built — teacher accounts exist only via the demo | integration + browser |
 | WhatsApp channel (code complete, awaiting Meta credentials) | Meta WhatsApp Cloud API adapter written from the official docs; signed-webhook verification; one-time-code account linking from Settings (no phone numbers stored, only keyed hashes; BSUID support); LEARN / answer / NEXT / HINT / PROGRESS / UNLINK over the **same** engine and sessions as the web app; deduplicated retries; consent + audit records. **Not live until the Meta test-number credentials are added in Vercel** — see `docs/WHATSAPP_SETUP.md` | unit + integration + local webhook/browser check |
 | Integration readiness | Provider-neutral adapter ports (payments, messaging, AI, learning-platform partner), provider catalog with access status, registry with independent `<PREFIX>_MODE` switches (default `disabled`); core proven independent of every provider. **No external provider adapter exists.** See `docs/ECOSYSTEM_INTEGRATION.md` | unit |
 
@@ -26,11 +28,12 @@ _Last updated: 2026-12-05. This page is the source of truth for what works. Noth
 
 - **CAIMEX AI tutoring** — no AI calls exist. All teaching content is pre-written. (Phase 5)
 - **WhatsApp on a real phone**: the code is built and tested, but no message has been exchanged with Meta yet. That needs the app credentials (see `docs/WHATSAPP_SETUP.md`). Until then, Settings shows "Not available yet". Proactive WhatsApp reminders (template messages) are not built.
-- **Mathematics content** — topics are listed as "In preparation".
+- **More Mathematics/Physics topics**: only Linear equations and Newton's Second Law are live; the rest are listed as "In preparation".
+- Teacher self-registration and class creation (teacher accounts exist only through the demo for now).
 - Shona / Ndebele lesson content (preference is stored; UI and lessons are English).
 - Saved-lessons offline mode and offline answer outbox.
 - Data download and account deletion (planned; noted in Settings).
-- Teacher/admin review tools; content is a **pilot draft pending review by a ZIMSEC Physics teacher**.
+- Teacher/admin content review tools; content is a **pilot draft pending review by ZIMSEC Physics and Mathematics teachers**.
 - Monitoring/alerting beyond Vercel's built-in logs.
 
 ## Known limitations

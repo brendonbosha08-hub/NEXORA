@@ -1,5 +1,6 @@
 import type { SubjectDef, TopicDef } from "./types";
 import { newtonsSecondLaw } from "./physics/newtons-second-law";
+import { linearEquations } from "./mathematics/linear-equations";
 
 /** A topic that is on the roadmap but has no reviewed content yet. Shown honestly as "planned". */
 function planned(
@@ -71,14 +72,7 @@ export const catalog: SubjectDef[] = [
     curriculumVersion: "2026.1-pilot",
     topics: [
       planned("MATH.ALG", "algebra", "Algebra", "Expressions, equations and formulae.", 3),
-      planned(
-        "MATH.ALG.LINEAR",
-        "linear-equations",
-        "Linear equations",
-        "Solving equations in one unknown.",
-        3,
-        "MATH.ALG",
-      ),
+      linearEquations,
       planned(
         "MATH.ALG.FORMULAE",
         "changing-the-subject",

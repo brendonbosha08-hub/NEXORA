@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { Logo } from "@/components/ui/logo";
 import { ButtonLink } from "@/components/ui/button";
+import { startDemoAction } from "@/server/classes/actions";
+import { SubmitButton } from "@/components/ui/submit-button";
 import { ArrowRight, AtomIcon, ChartIcon, PiIcon, SparkIcon, WifiOffIcon } from "@/components/ui/icons";
 
 const FEATURES = [
@@ -51,6 +53,24 @@ export default function Landing() {
                 I have an account
               </ButtonLink>
             </div>
+            <div className="mt-6 rounded-2xl border border-gold-500/30 bg-gold-500/5 p-4">
+              <p className="text-sm font-bold text-gold-400">Judging or just curious? Try it in one tap — no sign-up.</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <form action={startDemoAction}>
+                  <input type="hidden" name="kind" value="learner" />
+                  <SubmitButton size="sm" pendingText="Setting up…">
+                    Try as a learner
+                  </SubmitButton>
+                </form>
+                <form action={startDemoAction}>
+                  <input type="hidden" name="kind" value="teacher" />
+                  <SubmitButton size="sm" variant="secondary" pendingText="Setting up…">
+                    Try as a teacher
+                  </SubmitButton>
+                </form>
+              </div>
+              <p className="mt-2 text-xs text-ink-400">A fresh private demo account each time, deleted after 24 hours.</p>
+            </div>
             <p className="mt-6 text-sm text-ink-400">Language preference: English · Shona · Ndebele (lessons in English first)</p>
           </div>
 
@@ -61,7 +81,7 @@ export default function Landing() {
                 <PiIcon className="h-9 w-9 text-cyan-glow" />
                 <p className="mt-3 font-bold text-white">Mathematics</p>
                 <p className="text-xs text-ink-300">Build skills, solve confidently</p>
-                <p className="mt-3 text-[11px] font-semibold text-ink-400">Topics in preparation</p>
+                <p className="mt-3 text-[11px] font-semibold text-ok">Linear equations — live</p>
               </div>
               <div className="rounded-2xl border border-cyan-glow/40 bg-night-800/80 p-5">
                 <AtomIcon className="h-9 w-9 text-cyan-glow" />

@@ -11,6 +11,11 @@ import { formatDate } from "@/lib/time";
 import { WhatsAppLink } from "@/components/layout/whatsapp-link";
 import { getWhatsAppLink } from "@/server/channels/linking";
 import { whatsappAvailable, whatsappDisplayNumber } from "@/server/channels/status";
+import { ClassJoinForm } from "@/components/layout/class-join";
+import { leaveClassAction } from "@/server/classes/actions";
+import { db } from "@/server/db/client";
+import { classes, classMembers } from "@/server/db/schema";
+import { eq } from "drizzle-orm";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -30,6 +35,11 @@ async function Settings() {
   const { profile, consents } = await getProfile(user.id);
   const waOn = whatsappAvailable();
   const waLink = waOn ? await getWhatsAppLink(user.id) : null;
+  const myClasses = await db
+    .select({ id: classes.id, name: classes.name })
+    .from(classMembers)
+    .innerJoin(classes, eq(classes.id, classMembers.classId))
+    .where(eq(classMembers.learnerId, user.id));
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <Card>
@@ -61,6 +71,28 @@ async function Settings() {
               <WhatsAppLink linked={null} number={null} minor={profile?.ageBand === "13-15"} preview />
             </>
           )}
+        </Card>
+
+        <Card>
+          <h2 className="font-bold text-white">My class</h2>
+          <p className="mt-2 text-sm text-ink-300">
+            Join your teacher&apos;s class so they can see which ideas the class finds hard and plan lessons around them. Your teacher sees your
+            answers, mastery and any misconceptions NEXORA spotted — nothing else.
+          </p>
+          {myClasses.length > 0 && (
+            <ul className="mt-3 space-y-2">
+              {myClasses.map((c) => (
+                <li key={c.id} className="flex items-center justify-between gap-3 rounded-xl bg-night-800/70 px-3 py-2 text-sm">
+                  <span className="font-semibold text-white">{c.name}</span>
+                  <form action={leaveClassAction}>
+                    <input type="hidden" name="classId" value={c.id} />
+                    <button className="focus-ring rounded-lg px-2 py-1 text-xs text-ink-400 hover:text-white">Leave</button>
+                  </form>
+                </li>
+              ))}
+            </ul>
+          )}
+          <ClassJoinForm />
         </Card>
 
         <Card>

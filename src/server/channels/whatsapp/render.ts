@@ -28,7 +28,7 @@ export const MASTERY_TEXT: Record<MasteryState, string> = {
   revision_due: "Revision due",
 };
 
-/** Content markup (**bold**, $maths$, "- " lists) → WhatsApp formatting (*bold*, plain maths, • lists). */
+/** Content markup (**bold**, $maths$, \\$ currency, "- " lists) → WhatsApp formatting (*bold*, plain maths, • lists). */
 export function toWhatsAppText(body: string): string {
   const maths = (m: string) => {
     let s = m;
@@ -44,9 +44,11 @@ export function toWhatsAppText(body: string): string {
   };
   return body
     .trim()
+    .replace(/\\\$/g, "\u0001") // \$ is a literal dollar (currency), not maths
     .replace(/\$([^$]+)\$/g, (_, m: string) => maths(m))
     .replace(/\*\*([^*]+)\*\*/g, "*$1*")
-    .replace(/^\s*- /gm, "• ");
+    .replace(/^\s*- /gm, "• ")
+    .replace(/\u0001/g, "$");
 }
 
 const LETTERS = ["A", "B", "C", "D", "E", "F"];

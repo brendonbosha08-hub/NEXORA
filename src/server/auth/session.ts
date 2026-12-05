@@ -38,6 +38,8 @@ export type CurrentUser = {
   username: string;
   displayName: string;
   role: "learner" | "teacher" | "admin";
+  /** standard | demo | simulated */
+  accountKind: string;
   onboarded: boolean;
   form: number | null;
   preferredLanguage: "en" | "sn" | "nd";
@@ -53,6 +55,7 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
       username: users.username,
       displayName: users.displayName,
       role: users.role,
+      accountKind: users.accountKind,
       onboardedAt: learnerProfiles.onboardingCompletedAt,
       form: learnerProfiles.form,
       preferredLanguage: learnerProfiles.preferredLanguage,
@@ -70,6 +73,7 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
     username: row.username,
     displayName: row.displayName,
     role: row.role,
+    accountKind: row.accountKind,
     onboarded: !!row.onboardedAt,
     form: row.form,
     preferredLanguage: row.preferredLanguage ?? "en",

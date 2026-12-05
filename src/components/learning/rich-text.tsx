@@ -1,7 +1,7 @@
 import katex from "katex";
 import type { ReactNode } from "react";
 
-/** Renders NEXORA content markup: paragraphs, "- " lists, **bold**, $maths$ (KaTeX). */
+/** Renders NEXORA content markup: paragraphs, "- " lists, **bold**, $maths$ (KaTeX), \\$ for a literal dollar. */
 export function RichText({ body, className = "" }: { body: string; className?: string }) {
   const blocks = body.trim().split(/\n\s*\n/);
   return (
@@ -27,14 +27,19 @@ export function InlineText({ text }: { text: string }) {
   return <>{inline(text)}</>;
 }
 
-function inline(text: string): ReactNode[] {
+const DOLLAR = "\u0001";
+/** "\\$" in content is a literal dollar sign (currency), not the start of maths. */
+const restore = (s: string) => s.replaceAll(DOLLAR, "$");
+
+function inline(raw: string): ReactNode[] {
+  const text = raw.replace(/\\\$/g, DOLLAR);
   const out: ReactNode[] = [];
   const re = /\$([^$]+)\$|\*\*([^*]+)\*\*/g;
   let last = 0;
   let m: RegExpExecArray | null;
   let k = 0;
   while ((m = re.exec(text))) {
-    if (m.index > last) out.push(text.slice(last, m.index));
+    if (m.index > last) out.push(restore(text.slice(last, m.index)));
     if (m[1] !== undefined) {
       const html = katex.renderToString(m[1], { throwOnError: false, output: "html" });
       out.push(<span key={k++} dangerouslySetInnerHTML={{ __html: html }} />);
@@ -43,6 +48,6 @@ function inline(text: string): ReactNode[] {
     }
     last = m.index + m[0].length;
   }
-  if (last < text.length) out.push(text.slice(last));
+  if (last < text.length) out.push(restore(text.slice(last)));
   return out;
 }

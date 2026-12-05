@@ -194,6 +194,8 @@ describe("WhatsApp rendering and commands", () => {
     expect(toWhatsAppText("$a = \\frac{120 - 45}{50}$")).toBe("a = (120 - 45) ÷ 50");
     expect(toWhatsAppText("$F = 1\\,500 × 2$")).toBe("F = 1 500 × 2");
     expect(toWhatsAppText("- one\n- two")).toBe("• one\n• two");
+    // \$ is currency, not maths
+    expect(toWhatsAppText("Pays \\$20 for **\\$5** each: $4x = 20$")).toBe("Pays $20 for *$5* each: 4x = 20");
   });
 
   it("matches lettered answers loosely", () => {

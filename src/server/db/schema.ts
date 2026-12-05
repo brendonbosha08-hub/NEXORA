@@ -27,6 +27,8 @@ export const users = pgTable("users", {
   displayName: text("display_name").notNull(),
   passwordHash: text("password_hash").notNull(),
   role: roleEnum("role").notNull().default("learner"),
+  /** standard | demo (one-tap expo demo, deleted after 24h) | simulated (sample-class learner driven through the real engine) */
+  accountKind: text("account_kind").notNull().default("standard"),
   createdAt: created(),
   deletedAt: ts("deleted_at"),
 });
@@ -460,4 +462,45 @@ export const integrationEvents = pgTable(
     processedAt: ts("processed_at"),
   },
   (t) => [uniqueIndex("integration_events_provider_event").on(t.provider, t.eventId)],
+);
+
+/* ───────────────────────── Classes (teacher view) ───────────────────────── */
+
+/** A teacher's class. Learners join with a short code; teachers see aggregated evidence for members. */
+export const classes = pgTable("classes", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  joinCode: text("join_code").notNull().unique(),
+  /** the shared expo sample class (simulated learners + demo learners) */
+  isSample: boolean("is_sample").notNull().default(false),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: created(),
+});
+
+export const classTeachers = pgTable(
+  "class_teachers",
+  {
+    classId: uuid("class_id")
+      .notNull()
+      .references(() => classes.id, { onDelete: "cascade" }),
+    teacherId: uuid("teacher_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: created(),
+  },
+  (t) => [primaryKey({ columns: [t.classId, t.teacherId] }), index("class_teachers_teacher_idx").on(t.teacherId)],
+);
+
+export const classMembers = pgTable(
+  "class_members",
+  {
+    classId: uuid("class_id")
+      .notNull()
+      .references(() => classes.id, { onDelete: "cascade" }),
+    learnerId: uuid("learner_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    joinedAt: created(),
+  },
+  (t) => [primaryKey({ columns: [t.classId, t.learnerId] }), index("class_members_learner_idx").on(t.learnerId)],
 );
