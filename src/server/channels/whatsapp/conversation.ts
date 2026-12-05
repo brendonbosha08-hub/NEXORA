@@ -1,9 +1,10 @@
 import "server-only";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/server/db/client";
-import { learnerProfiles, users } from "@/server/db/schema";
+import { learnerProfiles, subjects, topics, users } from "@/server/db/schema";
 import { continueSession, EngineError, revealHint, startSession, submitAnswer } from "@/server/learning/engine";
-import { getDashboard, getSessionView } from "@/server/learning/queries";
+import { getDashboard, getRevisionItems, getSessionView } from "@/server/learning/queries";
+import { audit } from "@/server/platform/audit";
 import { getStreak } from "@/server/learning/streaks";
 import { DAILY_GOAL } from "@/lib/streak";
 import type { InboundMessage } from "@/server/integrations/ports";
@@ -27,9 +28,12 @@ const HELP = (name?: string) =>
     "",
     "Your lessons here are the same as in the web app: same progress, same Mastery Passport.",
     "",
+    "*MENU* — choose a subject or topic",
     "*LEARN* — start or continue your lesson",
+    "*PRACTISE* — revise what needs work",
     "*HINT* — get a hint for the current question",
     "*PROGRESS* — see your mastery",
+    "*LANGUAGE* — English, Shona or Ndebele",
     "*UNLINK* — disconnect this WhatsApp from your account",
   ].join("\n");
 
@@ -45,15 +49,28 @@ const NOT_LINKED = () =>
     "We never link an account by phone number alone.",
   ].join("\n");
 
-type Command = "link" | "help" | "learn" | "next" | "hint" | "progress" | "unlink" | null;
+type Command = "link" | "help" | "menu" | "learn" | "next" | "hint" | "progress" | "practise" | "language" | "topic" | "unlink" | null;
+
+const LANGS = { en: "English", sn: "Shona", nd: "Ndebele" } as const;
+type Lang = keyof typeof LANGS;
 
 export function parseCommand(msg: Pick<InboundMessage, "text" | "replyId">): { cmd: Command; arg?: string } {
-  if (msg.replyId && ["next", "hint", "progress", "learn", "help"].includes(msg.replyId)) return { cmd: msg.replyId as Command };
+  if (msg.replyId) {
+    if (["next", "hint", "progress", "learn", "help", "menu", "practise", "language"].includes(msg.replyId)) return { cmd: msg.replyId as Command };
+    const lang = /^lang:(en|sn|nd)$/.exec(msg.replyId);
+    if (lang) return { cmd: "language", arg: lang[1] };
+    const topic = /^topic:([0-9a-f-]{36})$/.exec(msg.replyId);
+    if (topic) return { cmd: "topic", arg: topic[1] };
+  }
   const t = msg.text.trim();
   const link = /^link\s+([a-z0-9][a-z0-9\s-]{4,12})$/i.exec(t);
   if (link) return { cmd: "link", arg: link[1] };
   const w = t.toLowerCase().replace(/[!.?]+$/, "");
-  if (["hi", "hello", "hey", "help", "menu", "start", "mhoro", "salibonani"].includes(w)) return { cmd: "help" };
+  if (["hi", "hello", "hey", "help", "start", "mhoro", "salibonani"].includes(w)) return { cmd: "help" };
+  if (["menu", "subjects", "topics"].includes(w)) return { cmd: "menu" };
+  if (["practise", "practice", "revise", "revision"].includes(w)) return { cmd: "practise" };
+  if (["language", "lang", "mutauro", "ulimi"].includes(w)) return { cmd: "language" };
+  if (["english", "shona", "ndebele"].includes(w)) return { cmd: "language", arg: { english: "en", shona: "sn", ndebele: "nd" }[w] };
   if (["learn", "lesson", "resume", "continue learning"].includes(w)) return { cmd: "learn" };
   if (["next", "continue", "ready", "i'm ready", "im ready", "ok", "okay"].includes(w)) return { cmd: "next" };
   if (w === "hint") return { cmd: "hint" };
@@ -79,6 +96,81 @@ async function learn(learnerId: string): Promise<Reply[]> {
     return [{ text: "🎉 You’ve verified every objective that’s available right now. More topics are being prepared.", quickReplies: [BUTTONS.progress] }];
   const sid = await startSession(learnerId, dash.recommended.topicId, { channel: "whatsapp" });
   return [{ text: `Starting *${dash.recommended.title}* 🚀` }, ...(await showCurrent(learnerId, sid))];
+}
+
+/** The main menu: a WhatsApp list of what to do and every available topic, grouped by subject. */
+async function menu(learnerId: string, intro?: string): Promise<Reply[]> {
+  const [d, rev] = await Promise.all([getDashboard(learnerId), getRevisionItems(learnerId)]);
+  const available = await db
+    .select({ id: topics.id, title: topics.title, subject: subjects.name })
+    .from(topics)
+    .innerJoin(subjects, eq(subjects.id, topics.subjectId))
+    .where(eq(topics.status, "available"))
+    .orderBy(asc(subjects.sortOrder), asc(topics.sortOrder));
+  const pct = new Map(d.topics.map((t) => [t.id, t.percent]));
+  const doRows = [
+    d.activeSession
+      ? { id: "learn", title: "Continue lesson", description: d.activeSession.topicTitle }
+      : { id: "learn", title: "Start learning", description: d.recommended ? `Next: ${d.recommended.title}` : "Pick up the next topic" },
+    { id: "practise", title: "Practise", description: rev.length ? `${rev.length} objective${rev.length === 1 ? "" : "s"} to revise` : "Nothing due right now" },
+    { id: "progress", title: "My progress", description: `${d.stats.verified} of ${d.stats.objectives} objectives verified` },
+    { id: "language", title: "Language" },
+  ];
+  const bySubject = new Map<string, typeof available>();
+  for (const t of available) bySubject.set(t.subject, [...(bySubject.get(t.subject) ?? []), t]);
+  return [
+    {
+      text: `${intro ? `${intro}\n\n` : ""}What would you like to do? Tap *Menu* to choose.`,
+      list: {
+        button: "Menu",
+        sections: [
+          { title: "Do", rows: doRows },
+          ...[...bySubject].map(([subject, ts]) => ({
+            title: subject,
+            rows: ts.map((t) => ({ id: `topic:${t.id}`, title: t.title, description: `${pct.get(t.id) ?? 0}% mastered` })),
+          })),
+        ],
+      },
+    },
+  ];
+}
+
+async function openTopic(learnerId: string, topicId: string): Promise<Reply[]> {
+  try {
+    const sid = await startSession(learnerId, topicId, { channel: "whatsapp" });
+    const [t] = await db.select({ title: topics.title }).from(topics).where(eq(topics.id, topicId));
+    return [{ text: `📘 *${t?.title ?? "Topic"}*` }, ...(await showCurrent(learnerId, sid))];
+  } catch (e) {
+    if (e instanceof EngineError) return [{ text: "That topic isn’t available yet. Send *MENU* to choose another." }];
+    throw e;
+  }
+}
+
+async function practise(learnerId: string): Promise<Reply[]> {
+  const items = await getRevisionItems(learnerId);
+  const first = items.find((i) => i.kind === "review_due") ?? items[0];
+  if (!first) return [{ text: "🎯 Nothing needs revising right now. Keep learning to unlock more!", quickReplies: [BUTTONS.learn, BUTTONS.progress] }];
+  const sid = await startSession(learnerId, first.topicId, { mode: "revision", objectiveId: first.objectiveId, channel: "whatsapp" });
+  return [{ text: `🔁 *Practise: ${first.label}* (${first.topicTitle})\n${first.why}` }, ...(await showCurrent(learnerId, sid))];
+}
+
+async function language(learnerId: string, choice?: string): Promise<Reply[]> {
+  if (!choice || !(choice in LANGS))
+    return [
+      {
+        text: "Which language do you prefer? / Ndeupi mutauro waunoda? / Yiluphi ulimi olufunayo?",
+        quickReplies: (Object.keys(LANGS) as Lang[]).map((l) => ({ id: `lang:${l}`, title: LANGS[l] })),
+      },
+    ];
+  const lang = choice as Lang;
+  await db.update(learnerProfiles).set({ preferredLanguage: lang, updatedAt: new Date() }).where(eq(learnerProfiles.userId, learnerId));
+  await audit("profile.language_changed", { actorUserId: learnerId, metadata: { channel: "whatsapp", lang } });
+  const thanks = { en: "Thanks!", sn: "Mazvita!", nd: "Siyabonga!" }[lang];
+  const note =
+    lang === "en"
+      ? "Your lessons are in English."
+      : `Lessons are in English for now. ${LANGS[lang]} explanations will be added topic by topic once teachers have reviewed them — your choice is saved, so you’ll get them as soon as they’re ready.`;
+  return [{ text: `✅ ${thanks} Language set to *${LANGS[lang]}* (also in the web app).\n\n${note}`, quickReplies: [BUTTONS.learn, BUTTONS.menu] }];
 }
 
 async function progress(learnerId: string): Promise<Reply[]> {
@@ -163,7 +255,10 @@ export async function handleWhatsAppMessage(msg: InboundMessage): Promise<Reply[
         },
       ];
     const [u] = await db.select({ name: users.displayName }).from(users).where(eq(users.id, r.userId));
-    return [{ text: `✅ Linked! Hi ${u?.name ?? "there"} — your NEXORA lessons and progress now continue here.\n\n${HELP()}`, quickReplies: [BUTTONS.learn, BUTTONS.progress] }];
+    return [
+      { text: `✅ Linked! Hi ${u?.name ?? "there"} — your NEXORA lessons and progress now continue here.\n\n${HELP()}` },
+      ...(await language(r.userId)),
+    ];
   }
 
   const learnerId = await findLinkedUser(sender);
@@ -181,7 +276,15 @@ export async function handleWhatsAppMessage(msg: InboundMessage): Promise<Reply[
 
   switch (cmd) {
     case "help":
-      return [{ text: HELP(u.name), quickReplies: [BUTTONS.learn, BUTTONS.progress] }];
+      return [{ text: HELP(u.name) }, ...(await menu(learnerId))];
+    case "menu":
+      return menu(learnerId);
+    case "practise":
+      return practise(learnerId);
+    case "language":
+      return language(learnerId, arg);
+    case "topic":
+      return openTopic(learnerId, arg!);
     case "learn":
       return learn(learnerId);
     case "next":

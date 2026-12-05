@@ -1,13 +1,13 @@
 import type { SessionView } from "@/server/learning/queries";
 import type { MasteryState } from "@/server/learning/mastery";
-import type { QuickReply } from "@/server/integrations/ports";
+import type { ChoiceList, QuickReply } from "@/server/integrations/ports";
 
 /**
  * Turns the shared learning engine's session view into WhatsApp-friendly text.
  * Same content, same state as the web app — only the presentation differs.
  */
 
-export type Reply = { text: string; quickReplies?: QuickReply[] };
+export type Reply = { text: string; quickReplies?: QuickReply[]; list?: ChoiceList };
 
 export const BUTTONS = {
   next: { id: "next", title: "Continue" },
@@ -16,6 +16,7 @@ export const BUTTONS = {
   progress: { id: "progress", title: "My progress" },
   learn: { id: "learn", title: "Start learning" },
   help: { id: "help", title: "Help" },
+  menu: { id: "menu", title: "Menu" },
 } satisfies Record<string, QuickReply>;
 
 export const MASTERY_TEXT: Record<MasteryState, string> = {

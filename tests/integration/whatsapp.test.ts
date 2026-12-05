@@ -4,7 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { db, pool } from "@/server/db/client";
 import * as s from "@/server/db/schema";
 import type { InboundMessage, MessagingChannel, OutboundMessage } from "@/server/integrations/ports";
-import { handleInbound } from "@/server/channels/whatsapp/webhook";
+import { handleInbound, recordStatuses } from "@/server/channels/whatsapp/webhook";
 import { createLinkCode } from "@/server/channels/linking";
 import { getSessionView } from "@/server/learning/queries";
 import { continueSession, submitAnswer } from "@/server/learning/engine";
@@ -160,5 +160,50 @@ describe("WhatsApp channel over the shared learning engine", () => {
     const cb = await createLinkCode(b);
     r = await say(`LINK ${cb.code}`, sender);
     expect(r.all).toMatch(/already linked to a different/);
+  });
+
+  it("offers a menu, a language choice, topic choice and practise; records delivery receipts in order", async () => {
+    const learner = await makeLearner();
+    const sender = { from: `2637${Math.floor(Math.random() * 1e8)}`, fromProviderUserId: `ZW.${randomUUID().replace(/-/g, "")}` };
+    const { code } = await createLinkCode(learner);
+    let r = await say(`LINK ${code}`, sender);
+    // linking ends with the language question as three buttons
+    expect(r.sent.at(-1)!.quickReplies!.map((b) => b.id)).toEqual(["lang:en", "lang:sn", "lang:nd"]);
+
+    r = await say("Shona", { ...sender, kind: "reply", replyId: "lang:sn" });
+    expect(r.all).toMatch(/Mazvita! Language set to \*Shona\*/);
+    const [p] = await db.select().from(s.learnerProfiles).where(eq(s.learnerProfiles.userId, learner));
+    expect(p.preferredLanguage).toBe("sn");
+
+    r = await say("menu", sender);
+    const list = r.sent.at(-1)!.list!;
+    expect(list.button).toBe("Menu");
+    const rows = list.sections.flatMap((x) => x.rows);
+    expect(rows.map((x) => x.id)).toEqual(expect.arrayContaining(["learn", "practise", "progress", "language"]));
+    const topicRow = rows.find((x) => x.id.startsWith("topic:") && x.title === "Newton's Second Law")!;
+    expect(topicRow).toBeTruthy();
+    expect(list.sections.map((x) => x.title)).toEqual(expect.arrayContaining(["Physics", "Mathematics"]));
+
+    // choosing a topic opens (or resumes) that topic's lesson in the shared engine
+    r = await say(topicRow.title, { ...sender, kind: "reply", replyId: topicRow.id });
+    expect(r.all).toMatch(/Newton's Second Law/);
+    const sess = await activeSession(learner);
+    expect(sess.lastChannel).toBe("whatsapp");
+    r = await say(topicRow.title, { ...sender, kind: "reply", replyId: topicRow.id });
+    expect(await db.select().from(s.learningSessions).where(eq(s.learningSessions.learnerId, learner))).toHaveLength(1);
+
+    r = await say("practise", sender);
+    expect(r.all).toMatch(/Nothing needs revising|Practise:/);
+
+    // every reply's provider id is recorded; receipts never move a message backwards
+    const id = r.sent.length ? `wamid.receipt.${randomUUID()}` : "";
+    await recordStatuses([{ providerMessageId: id, status: "read", at: new Date() }]);
+    await recordStatuses([{ providerMessageId: id, status: "delivered", at: new Date() }]);
+    let [row] = await db.select().from(s.outboundMessages).where(eq(s.outboundMessages.providerMessageId, id));
+    expect(row.status).toBe("read");
+    await recordStatuses([{ providerMessageId: id, status: "failed", at: new Date(), errorCode: 131026, errorTitle: "Message undeliverable" }]);
+    [row] = await db.select().from(s.outboundMessages).where(eq(s.outboundMessages.providerMessageId, id));
+    expect(row).toMatchObject({ status: "failed", errorCode: 131026 });
+    expect((await db.select().from(s.outboundMessages).where(eq(s.outboundMessages.providerMessageId, "out.1"))).length).toBe(1);
   });
 });

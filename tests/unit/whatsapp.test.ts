@@ -4,6 +4,7 @@ import {
   buildWhatsAppBodies,
   createWhatsAppCloudChannel,
   parseWhatsAppPayload,
+  parseWhatsAppStatuses,
   splitText,
   verifyMetaSignature,
   verifyUrlKey,
@@ -218,5 +219,68 @@ describe("WhatsApp rendering and commands", () => {
     expect(parseCommand({ text: "PROGRESS" }).cmd).toBe("progress");
     expect(parseCommand({ text: "B" }).cmd).toBeNull();
     expect(parseCommand({ text: "2.5 m/s²" }).cmd).toBeNull();
+  });
+});
+
+describe("WhatsApp menus and receipts", () => {
+  it("builds a list message within Meta's limits", () => {
+    const rows = Array.from({ length: 14 }, (_, i) => ({ id: `topic:${i}`, title: `A very long topic title number ${i}`, description: "x".repeat(100) }));
+    const [body] = buildWhatsAppBodies({
+      to: { phone: "263771234567" },
+      text: "Pick one",
+      messageKey: "k",
+      purpose: "learning_turn",
+      list: { button: "Choose a topic please", sections: [{ title: "Do", rows: rows.slice(0, 4) }, { title: "Mathematics and more", rows: rows.slice(4) }] },
+    }) as { type: string; interactive: { type: string; action: { button: string; sections: { title: string; rows: { title: string; description?: string }[] }[] } } }[];
+    expect(body.type).toBe("interactive");
+    expect(body.interactive.type).toBe("list");
+    const a = body.interactive.action;
+    expect(a.button.length).toBeLessThanOrEqual(WHATSAPP_LIMITS.listButton);
+    const all = a.sections.flatMap((x) => x.rows);
+    expect(all).toHaveLength(10);
+    expect(all.every((r) => r.title.length <= 24 && (r.description ?? "").length <= 72)).toBe(true);
+    expect(a.sections.every((x) => x.title.length <= 24)).toBe(true);
+  });
+
+  it("parses delivery receipts, including failures", () => {
+    const payload = {
+      object: "whatsapp_business_account",
+      entry: [
+        {
+          id: "1",
+          changes: [
+            {
+              field: "messages",
+              value: {
+                messaging_product: "whatsapp",
+                metadata: { phone_number_id: "PNID" },
+                statuses: [
+                  { id: "wamid.A", status: "delivered", timestamp: "1764950400", recipient_id: "263771234567" },
+                  { id: "wamid.B", status: "failed", timestamp: "1764950401", errors: [{ code: 131026, title: "Message undeliverable" }] },
+                  { id: "wamid.C", status: "deleted" },
+                ],
+              },
+            },
+          ],
+        },
+      ],
+    };
+    const st = parseWhatsAppStatuses(payload, "PNID");
+    expect(st).toHaveLength(2);
+    expect(st[0]).toMatchObject({ providerMessageId: "wamid.A", status: "delivered" });
+    expect(st[1]).toMatchObject({ status: "failed", errorCode: 131026 });
+    expect(parseWhatsAppStatuses(payload, "OTHER")).toHaveLength(0);
+    // a receipt is not a learner message
+    expect(parseWhatsAppPayload(payload)).toHaveLength(0);
+  });
+
+  it("understands menu, language and topic commands", () => {
+    expect(parseCommand({ text: "Menu" })).toEqual({ cmd: "menu" });
+    expect(parseCommand({ text: "ndebele" })).toEqual({ cmd: "language", arg: "nd" });
+    expect(parseCommand({ text: "Shona", replyId: "lang:sn" })).toEqual({ cmd: "language", arg: "sn" });
+    const id = "0b9a1c2e-1111-4222-8333-444455556666";
+    expect(parseCommand({ text: "Linear equations", replyId: `topic:${id}` })).toEqual({ cmd: "topic", arg: id });
+    expect(parseCommand({ text: "x", replyId: "topic:not-a-uuid" }).cmd).toBe(null);
+    expect(parseCommand({ text: "revise" })).toEqual({ cmd: "practise" });
   });
 });

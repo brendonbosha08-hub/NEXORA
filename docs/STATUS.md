@@ -19,6 +19,8 @@ _Last updated: 2026-12-05. This page is the source of truth for what works. Noth
 | Unsent answers | An answer submitted with no connection is kept on the phone and sent automatically when the signal returns, with the same answer id so it is never counted twice | browser (offline) |
 | Data and account controls | Settings: **Download my data** (JSON of everything stored, no secrets), **Change password** (signs out other devices), **Delete my account** (password + typing DELETE; all learner data removed, audit entries anonymised) | integration + browser |
 | Report a question | "Report a problem with this question" after every answer; reports are tied to the learner's own answer, anonymous to reviewers, listed in the teacher view with Fixed / Not a problem | integration + browser |
+| WhatsApp menu and language | **MENU** (or HELP) opens a tap-to-choose list: continue, practise, progress, language and every available topic by subject; **LANGUAGE** sets English / Shona / Ndebele (saved to the same profile as the web app; lessons stay English until translations are reviewed) | unit + integration |
+| WhatsApp delivery receipts | Meta's sent / delivered / read / failed receipts are stored per message (no recipient or text), never moving backwards; failures are logged with Meta's error code | unit + integration |
 | Security basics | Secrets only in Vercel env; all learning writes server-side with ownership checks; other learners get 404 on someone else's session; zod validation at every action | integration + e2e |
 
 | One-tap demo | "Try as a learner" / "Try as a teacher" on the home page: a fresh, passwordless demo account per tap (no sign-up), deleted with all its data after 24 h; demo banner in the app | integration + browser |

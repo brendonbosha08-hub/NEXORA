@@ -83,18 +83,39 @@ export type Recipient = {
 
 export type QuickReply = { id: string; title: string };
 
+/** A tap-to-choose menu (WhatsApp list message); channels without menus render it as text. */
+export type ChoiceList = { button: string; sections: { title: string; rows: { id: string; title: string; description?: string }[] }[] };
+
+/** A provider's delivery receipt for a message we sent. */
+export type DeliveryStatus = {
+  providerMessageId: string;
+  status: "sent" | "delivered" | "read" | "failed";
+  at: Date;
+  errorCode?: number;
+  errorTitle?: string;
+};
+
 export type OutboundMessage = {
   /** a learner who has opted in to this channel */
   to: Recipient;
   text: string;
   /** optional tap-to-reply choices; channels without buttons render them as text */
   quickReplies?: QuickReply[];
+  /** optional menu; takes the place of quickReplies when both are given */
+  list?: ChoiceList;
   /** our idempotency key — the adapter must not send twice for the same key */
   messageKey: string;
   purpose: "otp" | "account_link" | "revision_reminder" | "learning_turn" | "transactional";
 };
 
-export type SendResult = { messageKey: string; providerMessageId?: string; accepted: boolean; error?: string };
+export type SendResult = {
+  messageKey: string;
+  providerMessageId?: string;
+  /** every provider message id, when one outbound message was sent as several parts */
+  providerMessageIds?: string[];
+  accepted: boolean;
+  error?: string;
+};
 
 export type InboundMessage = {
   channel: "sms" | "whatsapp";
@@ -123,6 +144,8 @@ export interface MessagingChannel {
    * the signature is wrong; returns [] for events that carry no learner message (delivery receipts…).
    */
   parseInbound?(rawBody: string, headers: Headers, requestUrl?: string): InboundMessage[];
+  /** delivery receipts in an ALREADY VERIFIED payload (call parseInbound first) */
+  parseStatuses?(json: unknown): DeliveryStatus[];
 }
 
 /* ───────────────────────── AI models (CAIMEX primary; others only if documented) ───────────────────────── */

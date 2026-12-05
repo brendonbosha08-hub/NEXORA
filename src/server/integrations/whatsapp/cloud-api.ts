@@ -1,7 +1,7 @@
 import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
-import { InvalidSignatureError, type InboundMessage, type MessagingChannel, type OutboundMessage, type SendResult } from "../ports";
+import { InvalidSignatureError, type DeliveryStatus, type InboundMessage, type MessagingChannel, type OutboundMessage, type SendResult } from "../ports";
 
 /**
  * Meta WhatsApp Cloud API adapter — written against Meta's official documentation:
@@ -16,9 +16,26 @@ import { InvalidSignatureError, type InboundMessage, type MessagingChannel, type
  * https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/interactive-reply-buttons-messages
  * https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/create-webhook-endpoint
  * https://developers.facebook.com/documentation/business-messaging/whatsapp/business-scoped-user-ids
+ *  - Menus:    interactive "list" message: button label ≤ 20, ≤ 10 rows in all, row title ≤ 24,
+ *              row description ≤ 72, row id ≤ 200, section title ≤ 24.
+ * https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/interactive-list-messages
+ *  - Receipts: webhook `statuses[]` (sent / delivered / read / failed, with `errors[]` when failed).
+ * https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/reference/messages/status
  */
 
-export const WHATSAPP_LIMITS = { text: 4096, interactiveBody: 1024, buttons: 3, buttonTitle: 20, buttonId: 256 } as const;
+export const WHATSAPP_LIMITS = {
+  text: 4096,
+  interactiveBody: 1024,
+  buttons: 3,
+  buttonTitle: 20,
+  buttonId: 256,
+  listButton: 20,
+  listRows: 10,
+  rowTitle: 24,
+  rowDescription: 72,
+  rowId: 200,
+  sectionTitle: 24,
+} as const;
 const DEFAULT_GRAPH_VERSION = "v27.0";
 
 export type WhatsAppConfig = {
@@ -121,6 +138,40 @@ export function parseWhatsAppPayload(json: unknown, expectPhoneNumberId?: string
   return out;
 }
 
+const statusSchema = z.object({
+  id: z.string().min(1).max(256),
+  status: z.enum(["sent", "delivered", "read", "failed"]),
+  timestamp: z.string().optional(),
+  errors: z.array(z.object({ code: z.number().optional(), title: z.string().max(300).optional() })).optional(),
+});
+
+/** Delivery receipts (`statuses`) in a verified payload. Unknown status values (e.g. "deleted") are skipped. */
+export function parseWhatsAppStatuses(json: unknown, expectPhoneNumberId?: string): DeliveryStatus[] {
+  const parsed = payloadSchema.safeParse(json);
+  if (!parsed.success || parsed.data.object !== "whatsapp_business_account") return [];
+  const out: DeliveryStatus[] = [];
+  for (const entry of parsed.data.entry)
+    for (const change of entry.changes) {
+      if (change.field !== "messages") continue;
+      const pnid = change.value.metadata?.phone_number_id;
+      if (expectPhoneNumberId && pnid && pnid !== expectPhoneNumberId) continue;
+      const list = Array.isArray(change.value.statuses) ? change.value.statuses : [];
+      for (const raw of list) {
+        const st = statusSchema.safeParse(raw);
+        if (!st.success) continue;
+        const err = st.data.errors?.[0];
+        out.push({
+          providerMessageId: st.data.id,
+          status: st.data.status,
+          at: st.data.timestamp ? new Date(Number(st.data.timestamp) * 1000) : new Date(),
+          errorCode: err?.code,
+          errorTitle: err?.title,
+        });
+      }
+    }
+  return out;
+}
+
 /** Splits long text on paragraph/line boundaries so each part fits the channel limit. */
 export function splitText(text: string, max: number): string[] {
   const parts: string[] = [];
@@ -149,6 +200,31 @@ export function buildWhatsAppBodies(msg: OutboundMessage): Record<string, unknow
   const target = msg.to.phone ? { to: msg.to.phone } : msg.to.providerUserId ? { recipient: msg.to.providerUserId } : null;
   if (!target) throw new Error("WhatsApp message has no recipient");
   const base = { messaging_product: "whatsapp", recipient_type: "individual", ...target };
+  if (msg.list) {
+    const L = WHATSAPP_LIMITS;
+    let left: number = L.listRows;
+    const sections = msg.list.sections
+      .map((sec) => {
+        const rows = sec.rows.slice(0, Math.max(0, left)).map((r) => ({
+          id: r.id.slice(0, L.rowId),
+          title: r.title.slice(0, L.rowTitle),
+          ...(r.description ? { description: r.description.slice(0, L.rowDescription) } : {}),
+        }));
+        left -= rows.length;
+        return { title: sec.title.slice(0, L.sectionTitle), rows };
+      })
+      .filter((sec) => sec.rows.length);
+    const parts = splitText(msg.text, L.text);
+    let last = parts.pop() ?? "";
+    if (last.length > L.interactiveBody) {
+      parts.push(last);
+      last = "Choose an option:";
+    }
+    return [
+      ...parts.map((body) => ({ ...base, type: "text", text: { preview_url: false, body } })),
+      { ...base, type: "interactive", interactive: { type: "list", body: { text: last }, action: { button: msg.list.button.slice(0, L.listButton), sections } } },
+    ];
+  }
   const buttons = (msg.quickReplies ?? []).slice(0, WHATSAPP_LIMITS.buttons).map((b) => ({
     type: "reply",
     reply: { id: b.id.slice(0, WHATSAPP_LIMITS.buttonId), title: b.title.slice(0, WHATSAPP_LIMITS.buttonTitle) },
@@ -179,7 +255,7 @@ export function createWhatsAppCloudChannel(cfg: WhatsAppConfig): MessagingChanne
     maxTextLength: WHATSAPP_LIMITS.text,
 
     async send(msg: OutboundMessage): Promise<SendResult> {
-      let providerMessageId: string | undefined;
+      const ids: string[] = [];
       for (const body of buildWhatsAppBodies(msg)) {
         const res = await doFetch(url, {
           method: "POST",
@@ -192,9 +268,9 @@ export function createWhatsAppCloudChannel(cfg: WhatsAppConfig): MessagingChanne
           // never echo the token; Meta's error message does not contain it
           return { messageKey: msg.messageKey, accepted: false, error: `HTTP ${res.status}${json.error?.code ? ` code ${json.error.code}` : ""}: ${json.error?.message ?? "request failed"}`.slice(0, 300) };
         }
-        providerMessageId = json.messages?.[0]?.id ?? providerMessageId;
+        if (json.messages?.[0]?.id) ids.push(json.messages[0].id);
       }
-      return { messageKey: msg.messageKey, accepted: true, providerMessageId };
+      return { messageKey: msg.messageKey, accepted: true, providerMessageId: ids.at(-1), providerMessageIds: ids };
     },
 
     parseInbound(rawBody: string, headers: Headers, requestUrl?: string): InboundMessage[] {
@@ -209,6 +285,10 @@ export function createWhatsAppCloudChannel(cfg: WhatsAppConfig): MessagingChanne
         return [];
       }
       return parseWhatsAppPayload(json, cfg.phoneNumberId);
+    },
+
+    parseStatuses(json: unknown): DeliveryStatus[] {
+      return parseWhatsAppStatuses(json, cfg.phoneNumberId);
     },
   };
 }

@@ -532,3 +532,27 @@ export const questionReports = pgTable(
   },
   (t) => [uniqueIndex("question_reports_once").on(t.questionId, t.reporterId), index("question_reports_status_idx").on(t.status, t.createdAt)],
 );
+
+/**
+ * Messages NEXORA sent through a provider and their delivery receipts (sent → delivered → read, or
+ * failed). Holds no recipient and no text: only the provider's message id, why it was sent and how
+ * far it got, so failed deliveries can be seen and counted.
+ */
+export const outboundMessages = pgTable(
+  "outbound_messages",
+  {
+    providerMessageId: text("provider_message_id").primaryKey(),
+    provider: text("provider").notNull(),
+    messageKey: text("message_key"),
+    purpose: text("purpose"),
+    /** accepted (by the API) | sent | delivered | read | failed */
+    status: text("status").notNull().default("accepted"),
+    /** accepted 0 < sent 1 < delivered 2 < read 3 < failed 4: receipts arrive out of order and never move backwards */
+    statusRank: integer("status_rank").notNull().default(0),
+    errorCode: integer("error_code"),
+    errorTitle: text("error_title"),
+    createdAt: created(),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [index("outbound_messages_status_idx").on(t.status, t.createdAt)],
+);
