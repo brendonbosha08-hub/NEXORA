@@ -5,7 +5,7 @@ import { getProfile } from "@/server/auth/profile";
 import { Card, PageSkeleton, SectionTitle } from "@/components/ui/card";
 import { SettingsForm } from "@/components/layout/settings-form";
 import { MotionToggle } from "@/components/layout/motion-toggle";
-import { LockIcon, WhatsAppIcon } from "@/components/ui/icons";
+import { WhatsAppIcon } from "@/components/ui/icons";
 import { signOutAction } from "@/server/auth/actions";
 import { formatDate } from "@/lib/time";
 import { WhatsAppLink } from "@/components/layout/whatsapp-link";
@@ -65,9 +65,6 @@ async function Settings() {
             />
           ) : (
             <>
-              <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-gold-500/10 px-3 py-1 text-xs font-semibold text-gold-400">
-                <LockIcon className="h-3.5 w-3.5" /> Work in progress — WhatsApp linking is being connected
-              </p>
               <WhatsAppLink linked={null} number={null} minor={profile?.ageBand === "13-15"} preview />
             </>
           )}

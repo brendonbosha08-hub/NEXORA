@@ -8,7 +8,7 @@ import { ArrowRight, AtomIcon, ChartIcon, PiIcon, SparkIcon, WifiOffIcon } from 
 const FEATURES = [
   { icon: SparkIcon, title: "Adaptive learning", body: "A short diagnostic finds your gaps, then the lesson changes to fit you." },
   { icon: ChartIcon, title: "Mastery with evidence", body: "See exactly which answers moved a topic to mastered — and why." },
-  { icon: PiIcon, title: "Zimbabwean context", body: "Kombis, scotch carts, ZUPCO buses — examples from home, aligned to ZIMSEC." },
+  { icon: PiIcon, title: "Zimbabwean context", body: "Examples from everyday life at home, aligned to the ZIMSEC syllabus." },
   { icon: WifiOffIcon, title: "Data-friendly", body: "Light pages built for mobile data, installable on your phone." },
 ];
 

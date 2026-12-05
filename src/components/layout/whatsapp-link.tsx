@@ -76,7 +76,6 @@ export function WhatsAppLink({
         Get a link code
       </SubmitButton>
       </fieldset>
-      {preview && <p className="text-xs text-ink-400">This button will work once NEXORA’s WhatsApp number is live.</p>}
     </form>
   );
 }
