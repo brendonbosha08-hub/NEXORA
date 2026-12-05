@@ -4,6 +4,7 @@ import { requireUser } from "@/server/auth/session";
 import { getRevisionItems, getUpcomingReviews } from "@/server/learning/queries";
 import { startRevisionAction } from "@/server/learning/actions";
 import { Card, EmptyState, PageSkeleton, SectionTitle } from "@/components/ui/card";
+import { SavedLessonsList } from "@/components/offline/save-offline";
 import { ButtonLink } from "@/components/ui/button";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { MasteryBadge } from "@/components/learning/mastery-badge";
@@ -17,6 +18,11 @@ export default function RevisionPage() {
       <SectionTitle eyebrow="Revision centre" title="Target what needs it">
         Weak objectives and spaced reviews are chosen from your evidence. Finishing a revision updates your learning record.
       </SectionTitle>
+      <Card className="mb-4">
+        <h2 className="font-bold text-white">📖 Saved for offline</h2>
+        <p className="mt-1 mb-3 text-xs text-ink-400">Study notes saved on this phone open without data.</p>
+        <SavedLessonsList empty="Nothing saved yet. Open a topic's study notes and tap “Save for offline”." />
+      </Card>
       <Suspense fallback={<PageSkeleton />}>
         <Revision />
       </Suspense>

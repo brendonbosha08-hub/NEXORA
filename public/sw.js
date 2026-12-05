@@ -1,7 +1,9 @@
 /* NEXORA service worker — caches static assets and public pages so the app opens on a weak or
    missing connection. Answers, sign-in and new lessons always need the network;
    the server is the only source of truth for learning evidence. */
-const VERSION = "nexora-v1";
+const VERSION = "nexora-v2";
+/* study notes the learner chose to save (curriculum content only); kept across app updates */
+const SAVED = "nexora-saved-notes";
 const SHELL = ["/offline.html", "/icons/icon-192.png"];
 const PUBLIC_PAGES = ["/", "/privacy", "/sign-in", "/register"];
 
@@ -11,7 +13,7 @@ self.addEventListener("install", (event) => {
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim()),
+    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== VERSION && k !== SAVED).map((k) => caches.delete(k)))).then(() => self.clients.claim()),
   );
 });
 
@@ -47,7 +49,8 @@ self.addEventListener("fetch", (event) => {
           }
           return res;
         })
-        .catch(() => caches.match(req).then((hit) => hit || caches.match("/offline.html"))),
+        // offline: a saved study note or cached public page, else the offline page
+        .catch(() => caches.match(url.pathname).then((hit) => hit || caches.match(req)).then((hit) => hit || caches.match("/offline.html"))),
     );
   }
 });

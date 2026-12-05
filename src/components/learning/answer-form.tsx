@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { submitAnswerAction, type AnswerState } from "@/server/learning/actions";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { InlineText } from "./rich-text";
@@ -22,11 +22,57 @@ export function AnswerForm({
 }) {
   const [state, action] = useActionState<AnswerState, FormData>(submitAnswerAction, undefined);
   // one id per question attempt: a retried or double-tapped submit is saved only once
-  const [clientAnswerId] = useState(() => crypto.randomUUID());
+  const [clientAnswerId, setClientAnswerId] = useState(() => crypto.randomUUID());
   const [choice, setChoice] = useState<string>("");
+  const [value, setValue] = useState("");
+  const [waiting, setWaiting] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
+  const draftKey = `nexora-unsent:${sessionId}:${questionId}`;
+
+  // an answer typed while offline is kept on this phone (only until it is sent) and sent when the
+  // connection returns; the same client answer id means it can never be counted twice
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(draftKey);
+      if (!raw) return;
+      const d = JSON.parse(raw) as { clientAnswerId: string; optionId?: string; value?: string };
+      /* eslint-disable react-hooks/set-state-in-effect -- restoring a saved draft once on mount */
+      setClientAnswerId(d.clientAnswerId);
+      if (d.optionId) setChoice(d.optionId);
+      if (d.value) setValue(d.value);
+      setWaiting(true);
+      /* eslint-enable react-hooks/set-state-in-effect */
+    } catch {
+      localStorage.removeItem(draftKey);
+    }
+  }, [draftKey]);
+
+  useEffect(() => {
+    if (!waiting) return;
+    const send = () => {
+      setWaiting(false);
+      formRef.current?.requestSubmit();
+    };
+    if (navigator.onLine) {
+      send();
+      return;
+    }
+    window.addEventListener("online", send, { once: true });
+    return () => window.removeEventListener("online", send);
+  }, [waiting]);
+
+  function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    if (navigator.onLine) {
+      localStorage.removeItem(draftKey);
+      return; // let the server action run
+    }
+    e.preventDefault();
+    localStorage.setItem(draftKey, JSON.stringify({ clientAnswerId, optionId: choice || undefined, value: value || undefined }));
+    setWaiting(true);
+  }
 
   return (
-    <form action={action} className="space-y-4">
+    <form ref={formRef} action={action} onSubmit={onSubmit} className="space-y-4">
       <input type="hidden" name="sessionId" value={sessionId} />
       <input type="hidden" name="questionId" value={questionId} />
       <input type="hidden" name="clientAnswerId" value={clientAnswerId} />
@@ -42,7 +88,7 @@ export function AnswerForm({
                   choice === o.id ? "border-cyan-glow bg-cyan-glow/10" : "border-indigo-glow/20 bg-night-800/60 hover:border-indigo-glow/50"
                 }`}
               >
-                <input type="radio" name="optionId" value={o.id} className="sr-only" onChange={() => setChoice(o.id)} required />
+                <input type="radio" name="optionId" value={o.id} className="sr-only" checked={choice === o.id} onChange={() => setChoice(o.id)} required />
                 <span
                   className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold ${
                     choice === o.id ? "bg-cyan-glow text-night-950" : "bg-night-600 text-ink-200"
@@ -69,6 +115,8 @@ export function AnswerForm({
               inputMode="decimal"
               autoComplete="off"
               required
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
               maxLength={40}
               placeholder="e.g. 2.5"
               className="focus-ring h-14 w-full max-w-xs rounded-2xl border border-indigo-glow/30 bg-night-800 px-4 text-lg text-white placeholder:text-ink-400"
@@ -78,6 +126,11 @@ export function AnswerForm({
         </div>
       )}
 
+      {waiting && (
+        <p role="status" className="rounded-xl bg-cyan-glow/10 px-4 py-3 text-sm text-ink-100">
+          📶 You&apos;re offline. Your answer is kept on this phone and will be checked as soon as you&apos;re back online.
+        </p>
+      )}
       {state?.message && (
         <p role="alert" className="rounded-xl bg-warn/10 px-4 py-3 text-sm text-warn">
           {state.message}

@@ -88,6 +88,9 @@ async function TopicExplorer({ params }: { params: Promise<{ subject: string }> 
                           </SubmitButton>
                         </form>
                       )}
+                      <a href={`/notes/${t.slug}`} className="focus-ring rounded-full border border-indigo-glow/30 px-4 py-2 text-sm font-semibold text-ink-100 hover:bg-white/5">
+                        📖 Study notes · save offline
+                      </a>
                       {t.reviewStatus !== "reviewed" && (
                         <span className="text-xs text-ink-400">Pilot content — awaiting teacher review</span>
                       )}

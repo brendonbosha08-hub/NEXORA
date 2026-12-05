@@ -17,6 +17,30 @@
     <h1>You're offline</h1>
     <p>Pages you've opened before are still available. Answering questions, signing in and new lessons need a connection — your saved progress is safe on NEXORA's servers.</p>
     <a href="/dashboard">Try again</a>
+    <div id="saved" style="margin-top:24px;text-align:left;display:none">
+      <p style="color:#eef2ff;font-weight:700;margin:0 0 8px">Your saved study notes</p>
+      <ul id="saved-list" style="list-style:none;padding:0;margin:0"></ul>
+    </div>
   </div>
+<script>
+  // list study notes saved on this device; they open without a connection
+  if ("caches" in window) caches.open("nexora-saved-notes").then(function (c) {
+    return c.keys().then(function (keys) {
+      return Promise.all(keys.map(function (k) { return c.match(k).then(function (r) {
+        return { path: new URL(k.url).pathname, title: decodeURIComponent((r && r.headers.get("x-nexora-title")) || new URL(k.url).pathname) };
+      }); }));
+    });
+  }).then(function (items) {
+    if (!items || !items.length) return;
+    var ul = document.getElementById("saved-list");
+    items.forEach(function (i) {
+      var li = document.createElement("li"); var a = document.createElement("a");
+      a.href = i.path; a.textContent = i.title;
+      a.style.cssText = "display:block;margin:6px 0;background:#132048;color:#eef2ff;font-weight:600;padding:10px 14px;border-radius:12px;text-decoration:none";
+      li.appendChild(a); ul.appendChild(li);
+    });
+    document.getElementById("saved").style.display = "block";
+  });
+</script>
 </body>
 </html>
