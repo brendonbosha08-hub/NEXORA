@@ -11,6 +11,8 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { MasteryBadge, MASTERY_LABEL } from "@/components/learning/mastery-badge";
 import { RichText } from "@/components/learning/rich-text";
 import { AnswerForm } from "@/components/learning/answer-form";
+import { ReportQuestion } from "@/components/account/account-controls";
+import { REPORT_REASONS } from "@/server/account/reports";
 import { ArrowRight, BulbIcon, CheckIcon, SparkIcon, XIcon } from "@/components/ui/icons";
 
 export const metadata: Metadata = { title: "Tutoring workspace" };
@@ -260,6 +262,8 @@ function FeedbackView({ v }: { v: V<"feedback"> }) {
           <dd className="text-ink-100">{f.proof.ai}</dd>
         </dl>
       </details>
+
+      <ReportQuestion answerId={f.proof.answerId} reasons={REPORT_REASONS} />
 
       <form action={continueAction} className="mt-6">
         <input type="hidden" name="sessionId" value={v.id} />

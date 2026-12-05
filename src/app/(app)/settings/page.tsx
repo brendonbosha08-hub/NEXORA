@@ -12,6 +12,7 @@ import { WhatsAppLink } from "@/components/layout/whatsapp-link";
 import { getWhatsAppLink } from "@/server/channels/linking";
 import { whatsappAvailable, whatsappDisplayNumber } from "@/server/channels/status";
 import { ClassJoinForm } from "@/components/layout/class-join";
+import { ChangePasswordForm, DeleteAccountForm } from "@/components/account/account-controls";
 import { leaveClassAction } from "@/server/classes/actions";
 import { db } from "@/server/db/client";
 import { classes, classMembers } from "@/server/db/schema";
@@ -93,6 +94,29 @@ async function Settings() {
         </Card>
 
         <Card>
+          <h2 className="font-bold text-white">Your data and account</h2>
+          <p className="mt-2 text-sm text-ink-300">Download a copy of everything NEXORA stores about you, or delete your account.</p>
+          <a
+            href="/account/export"
+            download
+            className="focus-ring mt-3 inline-flex rounded-full border border-indigo-glow/30 px-4 py-2 text-sm font-semibold text-white hover:bg-white/5"
+          >
+            ⬇ Download my data
+          </a>
+          {user.accountKind === "standard" && (
+            <details className="mt-4">
+              <summary className="focus-ring cursor-pointer rounded-lg text-sm font-semibold text-cyan-glow">Change password</summary>
+              <div className="mt-3">
+                <ChangePasswordForm />
+              </div>
+            </details>
+          )}
+          <div className="mt-4">
+            <DeleteAccountForm needsPassword={user.accountKind === "standard"} />
+          </div>
+        </Card>
+
+        <Card>
           <h2 className="mb-3 font-bold text-white">Display</h2>
           <MotionToggle />
         </Card>
@@ -127,7 +151,6 @@ async function Settings() {
               <strong className="text-white">Childline Zimbabwe on 116</strong> (free).
             </p>
           </div>
-          <p className="mt-3 text-xs text-ink-400">Self-service data download and account deletion are planned for the next release.</p>
           <form action={signOutAction} className="mt-4">
             <button className="focus-ring rounded-full border border-indigo-glow/30 px-4 py-2 text-sm text-ink-200 hover:bg-white/5">Sign out</button>
           </form>

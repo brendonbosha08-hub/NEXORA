@@ -504,3 +504,31 @@ export const classMembers = pgTable(
   },
   (t) => [primaryKey({ columns: [t.classId, t.learnerId] }), index("class_members_learner_idx").on(t.learnerId)],
 );
+
+/* ───────────────────────── Content quality ───────────────────────── */
+
+/**
+ * A learner's report that a question looks wrong (the blueprint's correction pathway). Reviewers see
+ * the question and the reason; the reporter is kept only so one learner can't report a question twice,
+ * and becomes null if they delete their account.
+ */
+export const questionReports = pgTable(
+  "question_reports",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    questionId: uuid("question_id")
+      .notNull()
+      .references(() => questions.id, { onDelete: "cascade" }),
+    questionVersion: integer("question_version").notNull(),
+    reporterId: uuid("reporter_id").references(() => users.id, { onDelete: "set null" }),
+    /** wrong_answer | unclear | typo | other */
+    reason: text("reason").notNull(),
+    note: text("note"),
+    channel: channelEnum("channel").notNull().default("pwa"),
+    /** open | fixed | not_a_problem */
+    status: text("status").notNull().default("open"),
+    createdAt: created(),
+    resolvedAt: ts("resolved_at"),
+  },
+  (t) => [uniqueIndex("question_reports_once").on(t.questionId, t.reporterId), index("question_reports_status_idx").on(t.status, t.createdAt)],
+);

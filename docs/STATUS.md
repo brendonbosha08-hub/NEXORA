@@ -15,6 +15,10 @@ _Last updated: 2026-12-05. This page is the source of truth for what works. Noth
 | Mastery | Versioned deterministic rules (`mastery-rules-2026.1`), recomputable from evidence; mastery events with reason + evidence answer ids; spaced review scheduling | unit + integration |
 | Screens | Landing, register, sign-in, onboarding, dashboard, subjects, topic explorer, tutoring workspace, Mastery Passport, revision centre, profile, settings, privacy notice, 404/error/loading states | e2e (mobile 390px + desktop 1280px) |
 | PWA | Manifest + icons (installable), service worker caching static assets and public pages, offline fallback page, offline banner; learner pages are never cached on the device | build |
+| Offline study notes | `/notes/<topic>` study notes with worked examples and practice; **Save for offline** keeps them on the phone (Cache Storage), listed in Revision and on the offline page | browser (offline) |
+| Unsent answers | An answer submitted with no connection is kept on the phone and sent automatically when the signal returns, with the same answer id so it is never counted twice | browser (offline) |
+| Data and account controls | Settings: **Download my data** (JSON of everything stored, no secrets), **Change password** (signs out other devices), **Delete my account** (password + typing DELETE; all learner data removed, audit entries anonymised) | integration + browser |
+| Report a question | "Report a problem with this question" after every answer; reports are tied to the learner's own answer, anonymous to reviewers, listed in the teacher view with Fixed / Not a problem | integration + browser |
 | Security basics | Secrets only in Vercel env; all learning writes server-side with ownership checks; other learners get 404 on someone else's session; zod validation at every action | integration + e2e |
 
 | One-tap demo | "Try as a learner" / "Try as a teacher" on the home page: a fresh, passwordless demo account per tap (no sign-up), deleted with all its data after 24 h; demo banner in the app | integration + browser |
@@ -31,9 +35,7 @@ _Last updated: 2026-12-05. This page is the source of truth for what works. Noth
 - **More Mathematics/Physics topics**: only Linear equations and Newton's Second Law are live; the rest are listed as "In preparation".
 - Teacher self-registration and class creation (teacher accounts exist only through the demo for now).
 - Shona / Ndebele lesson content (preference is stored; UI and lessons are English).
-- Saved-lessons offline mode and offline answer outbox.
-- Data download and account deletion (planned; noted in Settings).
-- Teacher/admin content review tools; content is a **pilot draft pending review by ZIMSEC Physics and Mathematics teachers**.
+- Editing questions in the app (reported questions are listed in the teacher view, but fixes are made in the curriculum files and re-seeded); content is a **pilot draft pending review by ZIMSEC Physics and Mathematics teachers**.
 - Monitoring/alerting beyond Vercel's built-in logs.
 
 ## Known limitations

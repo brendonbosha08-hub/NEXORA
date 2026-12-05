@@ -7,6 +7,9 @@ import { Card, EmptyState, PageSkeleton, SectionTitle } from "@/components/ui/ca
 import { LiveRefresh } from "@/components/layout/live-refresh";
 import { timeAgo } from "@/lib/time";
 import { SAMPLE_SIMULATED_COUNT } from "@/server/classes/sample";
+import { openReports } from "@/server/account/reports";
+import { resolveReportsAction } from "@/server/account/actions";
+import { RichText } from "@/components/learning/rich-text";
 
 export const metadata: Metadata = { title: "Teacher view" };
 
@@ -48,7 +51,7 @@ async function Teach({ searchParams }: { searchParams: PageProps<"/teach">["sear
   const sp = await searchParams;
   const wanted = typeof sp.class === "string" ? sp.class : undefined;
   const current = list.find((c) => c.id === wanted) ?? list[0];
-  const [data, feed] = await Promise.all([getClassInsights(user.id, current.id), classActivity(user.id, current.id)]);
+  const [data, feed, reports] = await Promise.all([getClassInsights(user.id, current.id), classActivity(user.id, current.id), openReports()]);
   if (!data) return null;
 
   return (
@@ -114,7 +117,51 @@ async function Teach({ searchParams }: { searchParams: PageProps<"/teach">["sear
 
       <Objectives d={data} />
       <Learners d={data} />
+      <Reports reports={reports} canResolve={user.accountKind === "standard"} />
     </div>
+  );
+}
+
+function Reports({ reports, canResolve }: { reports: Awaited<ReturnType<typeof openReports>>; canResolve: boolean }) {
+  return (
+    <Card>
+      <h2 className="font-bold text-white">Questions learners reported</h2>
+      <p className="mt-1 text-xs text-ink-400">
+        Learners can flag a question that looks wrong. Reports are anonymous here. A reviewer corrects the question in the curriculum and publishes a new
+        version{canResolve ? ", then marks the report" : ""}.
+      </p>
+      {reports.length ? (
+        <ul className="mt-4 space-y-3">
+          {reports.map((r) => (
+            <li key={r.questionId} className="rounded-xl bg-night-800/70 p-3 text-sm">
+              <p className="text-xs text-ink-400">
+                <span className="font-mono">{r.code}</span> · {r.topic} · <strong className="text-gold-400">{r.reports} report{r.reports === 1 ? "" : "s"}</strong>
+              </p>
+              <RichText body={r.stem} className="mt-1 text-sm" />
+              <p className="mt-1 text-xs text-ink-300">{[...new Set(r.reasons)].join(" · ")}</p>
+              {r.notes.map((n, i) => (
+                <p key={i} className="mt-1 border-l-2 border-indigo-glow/40 pl-2 text-xs text-ink-200">
+                  “{n}”
+                </p>
+              ))}
+              {canResolve && (
+                <form action={resolveReportsAction} className="mt-2 flex gap-2">
+                  <input type="hidden" name="questionId" value={r.questionId} />
+                  <button name="status" value="fixed" className="focus-ring rounded-full border border-ok/40 px-3 py-1 text-xs text-ok">
+                    Fixed
+                  </button>
+                  <button name="status" value="not_a_problem" className="focus-ring rounded-full border border-indigo-glow/30 px-3 py-1 text-xs text-ink-300">
+                    Not a problem
+                  </button>
+                </form>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-4 text-sm text-ink-300">No open reports.</p>
+      )}
+    </Card>
   );
 }
 
