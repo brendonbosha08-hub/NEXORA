@@ -43,12 +43,17 @@ describe("integration registry", () => {
 
   it("WhatsApp is ready only with mode on and every credential present; live is refused outside production", () => {
     const wa = PROVIDERS.find((p) => p.id === "whatsapp_cloud")!;
-    const creds = Object.fromEntries(wa.requiredEnv.map((k) => [k, "x".repeat(40)]));
+    const creds = { ...Object.fromEntries(wa.requiredEnv.map((k) => [k, "x".repeat(40)])), WHATSAPP_APP_SECRET: "s".repeat(32) };
     expect(integrationStatus(wa, creds).ready).toBe(false); // disabled by default
     expect(integrationStatus(wa, { WHATSAPP_MODE: "sandbox" }).reason).toMatch(/missing credentials/);
     expect(integrationStatus(wa, { ...creds, WHATSAPP_MODE: "sandbox" }).ready).toBe(true);
     expect(integrationStatus(wa, { ...creds, WHATSAPP_MODE: "live", VERCEL_ENV: "preview" }).ready).toBe(false);
     expect(getIntegration("messaging", "whatsapp_cloud", { ...creds, WHATSAPP_MODE: "sandbox" })?.channel).toBe("whatsapp");
+    // the webhook needs the App Secret, or (sandbox only) the URL key
+    const noAuth = { ...creds, WHATSAPP_APP_SECRET: "", WHATSAPP_WEBHOOK_URL_KEY: "", WHATSAPP_MODE: "sandbox" };
+    expect(integrationStatus(wa, noAuth).reason).toMatch(/WHATSAPP_APP_SECRET or WHATSAPP_WEBHOOK_URL_KEY/);
+    expect(integrationStatus(wa, { ...noAuth, WHATSAPP_WEBHOOK_URL_KEY: "k".repeat(48) }).ready).toBe(true);
+    expect(integrationStatus(wa, { ...noAuth, WHATSAPP_WEBHOOK_URL_KEY: "k".repeat(48), WHATSAPP_MODE: "live" }).reason).toMatch(/required in live mode/);
   });
 });
 

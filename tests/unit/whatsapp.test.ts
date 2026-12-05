@@ -6,6 +6,7 @@ import {
   parseWhatsAppPayload,
   splitText,
   verifyMetaSignature,
+  verifyUrlKey,
   WHATSAPP_LIMITS,
 } from "@/server/integrations/whatsapp/cloud-api";
 import { InvalidSignatureError } from "@/server/integrations/ports";
@@ -63,6 +64,31 @@ describe("Meta webhook signature", () => {
     const body = JSON.stringify(textPayload("hi", { from: "263771234567" }));
     expect(() => ch.parseInbound!(body, new Headers())).toThrow(InvalidSignatureError);
     expect(ch.parseInbound!(body, new Headers({ "x-hub-signature-256": sign(body) }))).toHaveLength(1);
+  });
+});
+
+describe("sandbox URL-key fallback (no App Secret)", () => {
+  const KEY = "u".repeat(48);
+  const URL_OK = `https://nexora.example/api/whatsapp/webhook?k=${KEY}`;
+  it("accepts only the exact key, and only keys of a safe length", () => {
+    expect(verifyUrlKey(URL_OK, KEY)).toBe(true);
+    expect(verifyUrlKey("https://nexora.example/api/whatsapp/webhook", KEY)).toBe(false);
+    expect(verifyUrlKey(`https://nexora.example/api/whatsapp/webhook?k=${KEY}x`, KEY)).toBe(false);
+    expect(verifyUrlKey("https://x/?k=short", "short")).toBe(false);
+    expect(verifyUrlKey(URL_OK, undefined)).toBe(false);
+  });
+
+  it("the adapter uses the URL key only when no App Secret is configured", () => {
+    const body = JSON.stringify(textPayload("hi", { from: "263771234567" }));
+    const keyOnly = createWhatsAppCloudChannel({ accessToken: "t", webhookUrlKey: KEY, phoneNumberId: "106540352242922" });
+    expect(keyOnly.parseInbound!(body, new Headers(), URL_OK)).toHaveLength(1);
+    expect(() => keyOnly.parseInbound!(body, new Headers(), "https://nexora.example/api/whatsapp/webhook")).toThrow(InvalidSignatureError);
+    // with an App Secret the signature is mandatory, even if the URL key is right
+    const both = createWhatsAppCloudChannel({ accessToken: "t", appSecret: SECRET, webhookUrlKey: KEY, phoneNumberId: "106540352242922" });
+    expect(() => both.parseInbound!(body, new Headers(), URL_OK)).toThrow(InvalidSignatureError);
+    // neither configured → nothing is accepted
+    const none = createWhatsAppCloudChannel({ accessToken: "t", phoneNumberId: "106540352242922" });
+    expect(() => none.parseInbound!(body, new Headers({ "x-hub-signature-256": sign(body) }), URL_OK)).toThrow(InvalidSignatureError);
   });
 });
 

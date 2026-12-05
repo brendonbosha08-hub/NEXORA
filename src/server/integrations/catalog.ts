@@ -13,6 +13,8 @@ export type ProviderDescriptor = {
   envPrefix: string;
   /** credentials required server-side before the adapter may run (names only) */
   requiredEnv: string[];
+  /** each group needs at least one of its variables (e.g. a signing secret OR a fallback key) */
+  requiredOneOf?: string[][];
   access:
     | "confirmed" // NEXORA holds an account and has read the official docs for it
     | "documented_unconfirmed" // official docs exist; NEXORA has no approved account yet
@@ -64,7 +66,10 @@ export const PROVIDERS: ProviderDescriptor[] = [
     kind: "messaging",
     name: "Meta WhatsApp Cloud API",
     envPrefix: "WHATSAPP",
-    requiredEnv: ["WHATSAPP_ACCESS_TOKEN", "WHATSAPP_APP_SECRET", "WHATSAPP_VERIFY_TOKEN", "WHATSAPP_PHONE_NUMBER_ID", "WHATSAPP_ID_HASH_KEY"],
+    requiredEnv: ["WHATSAPP_ACCESS_TOKEN", "WHATSAPP_VERIFY_TOKEN", "WHATSAPP_PHONE_NUMBER_ID", "WHATSAPP_ID_HASH_KEY"],
+    // Webhooks are authenticated by Meta's signature (App Secret). In sandbox only, a secret key in
+    // the callback URL is accepted instead; live mode always requires the App Secret.
+    requiredOneOf: [["WHATSAPP_APP_SECRET", "WHATSAPP_WEBHOOK_URL_KEY"]],
     access: "confirmed",
     officialSource: "https://developers.facebook.com/documentation/business-messaging/whatsapp/overview",
     notes:

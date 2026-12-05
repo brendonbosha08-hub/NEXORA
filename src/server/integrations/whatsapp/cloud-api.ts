@@ -8,7 +8,8 @@ import { InvalidSignatureError, type InboundMessage, type MessagingChannel, type
  *  - Send:     POST https://graph.facebook.com/<API_VERSION>/<PHONE_NUMBER_ID>/messages (Bearer token)
  *              text body ≤ 4096 chars; interactive "button" ≤ 3 reply buttons, title ≤ 20, id ≤ 256,
  *              body ≤ 1024. Recipient is `to` (phone) or `recipient` (business-scoped user ID).
- *  - Webhooks: X-Hub-Signature-256 = "sha256=" + HMAC-SHA256(raw body, App Secret).
+ *  - Webhooks: X-Hub-Signature-256 = "sha256=" + HMAC-SHA256(raw body, App Secret). Sandbox-only
+ *              fallback: a secret key in the callback URL set via the Subscribed Apps API override.
  *              Senders are identified by `from_user_id` (BSUID, always present) and `from` (phone,
  *              omitted when the user has a username).
  * https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/text-messages
@@ -22,7 +23,13 @@ const DEFAULT_GRAPH_VERSION = "v27.0";
 
 export type WhatsAppConfig = {
   accessToken: string;
-  appSecret: string;
+  /** Meta App Secret: webhooks must carry a valid X-Hub-Signature-256 when this is set */
+  appSecret?: string;
+  /**
+   * Sandbox-only fallback when the App Secret is unavailable: the callback URL registered with Meta
+   * carries ?k=<key>, and requests without that key are refused. Ignored when appSecret is set.
+   */
+  webhookUrlKey?: string;
   phoneNumberId: string;
   graphVersion?: string;
   fetchImpl?: typeof fetch;
@@ -68,6 +75,20 @@ const payloadSchema = z.object({
     )
     .default([]),
 });
+
+/** Constant-time check of the ?k= key in the callback URL (sandbox fallback). */
+export function verifyUrlKey(requestUrl: string | undefined, key: string | undefined): boolean {
+  if (!requestUrl || !key || key.length < 32) return false;
+  let given: string;
+  try {
+    given = new URL(requestUrl).searchParams.get("k") ?? "";
+  } catch {
+    return false;
+  }
+  const a = Buffer.from(given);
+  const b = Buffer.from(key);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
 
 /** Normalises a verified webhook payload into inbound messages. Status receipts and other fields are skipped. */
 export function parseWhatsAppPayload(json: unknown, expectPhoneNumberId?: string): InboundMessage[] {
@@ -176,8 +197,11 @@ export function createWhatsAppCloudChannel(cfg: WhatsAppConfig): MessagingChanne
       return { messageKey: msg.messageKey, accepted: true, providerMessageId };
     },
 
-    parseInbound(rawBody: string, headers: Headers): InboundMessage[] {
-      if (!verifyMetaSignature(rawBody, headers.get("x-hub-signature-256"), cfg.appSecret)) throw new InvalidSignatureError("whatsapp_cloud");
+    parseInbound(rawBody: string, headers: Headers, requestUrl?: string): InboundMessage[] {
+      const authentic = cfg.appSecret
+        ? verifyMetaSignature(rawBody, headers.get("x-hub-signature-256"), cfg.appSecret)
+        : verifyUrlKey(requestUrl, cfg.webhookUrlKey);
+      if (!authentic) throw new InvalidSignatureError("whatsapp_cloud");
       let json: unknown;
       try {
         json = JSON.parse(rawBody);

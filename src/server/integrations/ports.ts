@@ -122,7 +122,7 @@ export interface MessagingChannel {
    * Verify the provider signature over the raw body and normalise. Throws InvalidSignatureError when
    * the signature is wrong; returns [] for events that carry no learner message (delivery receipts…).
    */
-  parseInbound?(rawBody: string, headers: Headers): InboundMessage[];
+  parseInbound?(rawBody: string, headers: Headers, requestUrl?: string): InboundMessage[];
 }
 
 /* ───────────────────────── AI models (CAIMEX primary; others only if documented) ───────────────────────── */

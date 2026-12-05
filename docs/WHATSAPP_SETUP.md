@@ -18,6 +18,7 @@ WhatsApp is a second channel over the **same** learning engine, sessions, master
 ## Privacy and security
 
 - Incoming webhooks are verified with `X-Hub-Signature-256`, an HMAC-SHA256 of the raw body using the App Secret. Unsigned or wrongly signed requests get `401` and are never processed.
+- **Sandbox fallback without the App Secret:** if `WHATSAPP_APP_SECRET` is not set, sandbox mode accepts a secret key in the callback URL instead (`WHATSAPP_WEBHOOK_URL_KEY`, at least 32 characters). The key-bearing URL is registered with Meta through the Subscribed Apps API (`override_callback_uri` on the WhatsApp Business Account), and requests without the key get `401`. This is weaker than a signature, because anyone who learns the URL could post to it. Live mode always requires the App Secret, and as soon as `WHATSAPP_APP_SECRET` is set, signatures are required again.
 - Every WhatsApp message id is recorded in `integration_events` under a unique key. Meta retries webhooks for up to 7 days, and a retried message is ignored. Answers use the message id as their idempotency key.
 - **Phone numbers are not stored.** `channel_links` holds only keyed HMACs (`WHATSAPP_ID_HASH_KEY`) of the business-scoped user ID and, when WhatsApp shares it, the number.
 - Business-scoped user IDs (BSUIDs) are supported. Users who have a WhatsApp username, so their number is hidden, are still recognised.

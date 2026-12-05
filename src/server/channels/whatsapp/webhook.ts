@@ -54,12 +54,12 @@ export async function handleInbound(channel: MessagingChannel, messages: Inbound
   }
 }
 
-export async function processWhatsAppWebhook(rawBody: string, headers: Headers): Promise<{ status: number }> {
+export async function processWhatsAppWebhook(rawBody: string, headers: Headers, requestUrl?: string): Promise<{ status: number }> {
   const channel = getIntegration("messaging", PROVIDER);
   if (!channel?.parseInbound) return { status: 503 };
   let messages: InboundMessage[];
   try {
-    messages = channel.parseInbound(rawBody, headers);
+    messages = channel.parseInbound(rawBody, headers, requestUrl);
   } catch (e) {
     if (e instanceof InvalidSignatureError) return { status: 401 };
     throw e;

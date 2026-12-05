@@ -23,6 +23,6 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   const raw = await req.text();
-  const { status } = await processWhatsAppWebhook(raw, req.headers);
+  const { status } = await processWhatsAppWebhook(raw, req.headers, req.url);
   return new Response(status === 200 ? "OK" : "", { status });
 }

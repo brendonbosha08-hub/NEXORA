@@ -11,10 +11,11 @@ type Factory<K extends IntegrationKind> = (env: Env, mode: Exclude<IntegrationMo
  * documented access. Only WhatsApp Cloud API is implemented; every other provider waits for access.
  */
 const FACTORIES: { [id: string]: Factory<IntegrationKind> } = {
-  whatsapp_cloud: (env) =>
+  whatsapp_cloud: (env, mode) =>
     createWhatsAppCloudChannel({
       accessToken: env.WHATSAPP_ACCESS_TOKEN!,
-      appSecret: env.WHATSAPP_APP_SECRET!,
+      appSecret: env.WHATSAPP_APP_SECRET,
+      webhookUrlKey: mode === "sandbox" ? env.WHATSAPP_WEBHOOK_URL_KEY : undefined,
       phoneNumberId: env.WHATSAPP_PHONE_NUMBER_ID!,
       graphVersion: env.WHATSAPP_GRAPH_VERSION,
     }),
@@ -33,6 +34,8 @@ export function integrationStatus(p: ProviderDescriptor, env: Env = process.env)
   if (p.access !== "confirmed") return { ...base, ready: false, reason: `access not confirmed (${p.access})` };
   if (!p.implemented || !FACTORIES[p.id]) return { ...base, ready: false, reason: "no adapter implemented" };
   const missing = p.requiredEnv.filter((k) => !env[k]);
+  for (const group of p.requiredOneOf ?? []) if (!group.some((k) => env[k])) missing.push(group.join(" or "));
+  if (p.id === "whatsapp_cloud" && mode === "live" && !env.WHATSAPP_APP_SECRET) missing.push("WHATSAPP_APP_SECRET (required in live mode)");
   if (missing.length) return { ...base, ready: false, reason: `missing credentials: ${missing.join(", ")}` };
   if (mode === "live" && env.VERCEL_ENV && env.VERCEL_ENV !== "production")
     return { ...base, ready: false, reason: "live mode is only allowed in production" };
