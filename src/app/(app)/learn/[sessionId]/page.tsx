@@ -213,6 +213,50 @@ function FeedbackView({ v }: { v: V<"feedback"> }) {
         </div>
       )}
 
+      <details className="group mt-4 rounded-xl border border-indigo-glow/20 bg-night-900/60 text-sm">
+        <summary className="focus-ring cursor-pointer list-none rounded-xl px-4 py-3 font-semibold text-cyan-glow">
+          <span className="group-open:hidden">▸</span>
+          <span className="hidden group-open:inline">▾</span> How NEXORA decided
+        </summary>
+        <dl className="grid gap-x-4 gap-y-2 px-4 pb-4 text-xs sm:grid-cols-[10rem_1fr]">
+          <dt className="text-ink-400">Saved</dt>
+          <dd className="text-ink-100">
+            Answer record <span className="font-mono">{f.proof.answerId.slice(0, 8)}</span> · {f.proof.channel === "whatsapp" ? "WhatsApp" : "web app"} ·{" "}
+            {new Date(f.proof.savedAt).toLocaleTimeString("en-GB", { timeZone: "Africa/Harare", hour: "2-digit", minute: "2-digit", second: "2-digit" })}
+          </dd>
+          <dt className="text-ink-400">Question</dt>
+          <dd className="text-ink-100">
+            <span className="font-mono">{f.proof.questionCode}</span> v{f.proof.questionVersion} · {f.proof.phase}
+          </dd>
+          <dt className="text-ink-400">Marking</dt>
+          <dd className="text-ink-100">
+            {f.proof.rule} ({f.proof.scoring})
+          </dd>
+          {f.proof.misconceptionSource && (
+            <>
+              <dt className="text-ink-400">Misconception</dt>
+              <dd className="text-ink-100">{f.proof.misconceptionSource}</dd>
+            </>
+          )}
+          <dt className="text-ink-400">Counts as</dt>
+          <dd className="text-ink-100">
+            {f.proof.independent ? "Independent evidence" : `Guided evidence (${f.hintsUsed} hint${f.hintsUsed === 1 ? "" : "s"} used) — doesn't prove mastery on its own`}
+          </dd>
+          {f.proof.mastery && (
+            <>
+              <dt className="text-ink-400">Mastery rules</dt>
+              <dd className="text-ink-100">
+                <span className="font-mono">{f.proof.mastery.rulesVersion}</span> · score {Math.round(f.proof.mastery.score * 100)}% from{" "}
+                {f.proof.mastery.evidenceCount} answer{f.proof.mastery.evidenceCount === 1 ? "" : "s"}
+                {f.proof.mastery.eventId ? <> · event <span className="font-mono">{f.proof.mastery.eventId.slice(0, 8)}</span></> : null}
+              </dd>
+            </>
+          )}
+          <dt className="text-ink-400">AI used</dt>
+          <dd className="text-ink-100">{f.proof.ai}</dd>
+        </dl>
+      </details>
+
       <form action={continueAction} className="mt-6">
         <input type="hidden" name="sessionId" value={v.id} />
         <SubmitButton size="lg" pendingText="Loading…" className="w-full sm:w-auto" autoFocus>

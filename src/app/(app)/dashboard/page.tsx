@@ -222,7 +222,11 @@ function TodayCard({
             {streak.current === 0 ? "Start a streak today" : `${streak.current}-day streak`}
           </p>
           <p className="text-xs text-ink-300">
-            {streak.atRisk ? "Answer a question today to keep it going." : streak.best > 1 ? `Best: ${streak.best} days` : "Learn a little every day."}
+            {streak.current === 0 && streak.best > 0
+              ? "Welcome back — any question today starts a new run."
+              : streak.best > 1
+                ? `Best: ${streak.best} days · a little most days helps you remember`
+                : "A little most days helps you remember."}
           </p>
           <ol className="mt-2 flex gap-1.5" aria-label="Last 7 days">
             {streak.week.map((w) => (

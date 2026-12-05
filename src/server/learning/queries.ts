@@ -9,6 +9,7 @@ import {
   lessonPlans,
   masteryEvents,
   masteryRecords,
+  misconceptionEvidence,
   misconceptions,
   questionOptions,
   questions,
@@ -158,6 +159,9 @@ export async function getSessionView(learnerId: string, sessionId: string) {
       .where(and(eq(masteryEvents.learnerId, learnerId), eq(masteryEvents.objectiveId, a.objectiveId)))
       .orderBy(desc(masteryEvents.createdAt))
       .limit(1);
+    const [mEv] = a.misconceptionId
+      ? await db.select({ source: misconceptionEvidence.source, confidence: misconceptionEvidence.confidence }).from(misconceptionEvidence).where(eq(misconceptionEvidence.answerId, a.id))
+      : [];
     const correctOption =
       q.type === "mcq"
         ? (await db.select().from(questionOptions).where(and(eq(questionOptions.questionId, q.id), eq(questionOptions.isCorrect, true))))[0]
@@ -177,6 +181,30 @@ export async function getSessionView(learnerId: string, sessionId: string) {
         misconception: mis ? { label: mis.label, description: mis.description } : null,
         mastery: rec ? { state: rec.state as MasteryState, score: rec.score } : null,
         masteryChanged: event && event.evidenceAnswerIds.includes(a.id) ? { from: event.fromState, to: event.toState, reason: event.reason } : null,
+        /** the stored records behind this feedback ("how NEXORA decided") */
+        proof: {
+          answerId: a.id,
+          savedAt: a.createdAt,
+          channel: a.channel,
+          phase: a.phase,
+          questionCode: q.code,
+          questionVersion: a.questionVersion,
+          scoring: a.scoringMethod,
+          rule:
+            q.type === "mcq"
+              ? "Compared your option with the answer key."
+              : `Read your answer as a number and compared it with ${q.numericKey?.value} (±${Math.round((q.numericKey?.tolerance ?? 0) * 1000) / 10}%).`,
+          misconceptionSource: mEv
+            ? mEv.source === "distractor"
+              ? "Your option is a known wrong answer that teachers link to this misconception."
+              : "Your number matches the result of a known mistake for this question."
+            : null,
+          independent: a.independent,
+          mastery: rec
+            ? { score: rec.score, evidenceCount: rec.evidenceCount, rulesVersion: rec.rulesVersion, eventId: event && event.evidenceAnswerIds.includes(a.id) ? event.id : null }
+            : null,
+          ai: "None. Scoring and mastery are deterministic; AI never decides either.",
+        },
       },
     };
   }

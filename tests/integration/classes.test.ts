@@ -20,8 +20,13 @@ describe("demo accounts and the teacher view", () => {
     expect(lu.accountKind).toBe("demo");
     expect(lu.passwordHash.startsWith("scrypt$")).toBe(false); // no password can ever sign in
 
-    // answer the Maths diagnostic with the "same operation" distractor
-    const [topic] = await db.select().from(s.topics).where(eq(s.topics.code, "MATH.ALG.LINEAR"));
+    // demo learners start with some pre-loaded Maths evidence and a fresh Physics topic
+    const pre = await db.select().from(s.assessmentAnswers).where(eq(s.assessmentAnswers.learnerId, learner));
+    expect(pre.length).toBeGreaterThan(0);
+    expect(pre.every((a) => a.isCorrect)).toBe(true);
+
+    // answer the Physics diagnostic with a misconception
+    const [topic] = await db.select().from(s.topics).where(eq(s.topics.code, "PHYS.FM.N2L"));
     expect(topic.status).toBe("available");
     const sid = await startSession(learner, topic.id);
     const [sess] = await db.select().from(s.learningSessions).where(eq(s.learningSessions.id, sid));
@@ -38,7 +43,7 @@ describe("demo accounts and the teacher view", () => {
     const d = await getClassInsights(teacher, classId);
     const me = d!.learners.find((l) => l.id === learner)!;
     expect(me.kind).toBe("demo");
-    expect(me.answers).toBe(1);
+    expect(me.answers).toBe(pre.length + 1);
     expect(me.activeMisconceptions.length).toBe(1);
     expect(d!.misconceptions.some((m) => m.label === me.activeMisconceptions[0] && m.stillActive >= 1)).toBe(true);
 

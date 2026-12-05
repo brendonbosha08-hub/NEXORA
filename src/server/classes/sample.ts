@@ -18,7 +18,7 @@ export const SAMPLE_CLASS_NAME = "Form 4B · Expo sample class";
 /** bump to rebuild the simulated learners */
 const SAMPLE_VERSION = "2026-12-sample-1";
 
-type Persona = {
+export type Persona = {
   name: string;
   /** probability of answering correctly when no misconception applies */
   skill: number;
@@ -44,7 +44,7 @@ const PERSONAS: Persona[] = [
 ];
 
 /** Small deterministic PRNG so the sample class is the same on every rebuild. */
-function rng(seed: number) {
+export function rng(seed: number) {
   let a = seed >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;
@@ -56,7 +56,7 @@ function rng(seed: number) {
 }
 
 /** Plays one topic for a simulated learner through the real engine. */
-async function play(learnerId: string, topicId: string, p: Persona, rand: () => number) {
+export async function play(learnerId: string, topicId: string, p: Persona, rand: () => number) {
   const sessionId = await startSession(learnerId, topicId);
   const misc = await db.select({ id: s.misconceptions.id, code: s.misconceptions.code }).from(s.misconceptions);
   const codeOf = new Map(misc.map((m) => [m.id, m.code]));

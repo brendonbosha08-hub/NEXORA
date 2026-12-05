@@ -120,6 +120,13 @@ async function Settings() {
               </li>
             ))}
           </ul>
+          <div className="mt-4 rounded-xl bg-night-800/70 p-3 text-sm text-ink-200">
+            <p className="font-semibold text-white">Need help with something serious?</p>
+            <p className="mt-1">
+              If something worries you or you don&apos;t feel safe, talk to a parent, guardian, teacher or another adult you trust. You can also call{" "}
+              <strong className="text-white">Childline Zimbabwe on 116</strong> (free).
+            </p>
+          </div>
           <p className="mt-3 text-xs text-ink-400">Self-service data download and account deletion are planned for the next release.</p>
           <form action={signOutAction} className="mt-4">
             <button className="focus-ring rounded-full border border-indigo-glow/30 px-4 py-2 text-sm text-ink-200 hover:bg-white/5">Sign out</button>

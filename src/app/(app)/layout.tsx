@@ -28,7 +28,9 @@ async function AccountExtras({ place }: { place: "sidebar" | "top" }) {
           Teacher view
         </Link>
       ) : (
-        <span className="text-ink-300">Your answers also appear in the sample class&apos;s teacher view.</span>
+        <span className="text-ink-300">
+          Starts with some pre-loaded Maths progress (answered through the same engine) · Physics is fresh for you to try.
+        </span>
       )}
     </div>
   );

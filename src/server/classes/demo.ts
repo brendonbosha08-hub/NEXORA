@@ -4,7 +4,7 @@ import { and, eq, lt } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import * as s from "@/server/db/schema";
 import { audit } from "@/server/platform/audit";
-import { sampleClassId } from "./sample";
+import { play, rng, sampleClassId } from "./sample";
 
 /**
  * One-tap expo demo. Every tap creates a FRESH, separate account (judges never see each other's
@@ -23,10 +23,21 @@ export async function deleteExpiredDemos() {
   return gone.length;
 }
 
+/**
+ * Gives a new demo learner some real history, so the dashboard, Mastery Passport and streak are not
+ * empty: a confident learner works through the start of Linear equations via the real engine.
+ * Physics is left untouched for the live diagnostic (the blueprint's demo script).
+ */
+async function preload(learnerId: string) {
+  const [maths] = await db.select({ id: s.topics.id }).from(s.topics).where(and(eq(s.topics.code, "MATH.ALG.LINEAR"), eq(s.topics.status, "available")));
+  if (!maths) return;
+  await play(learnerId, maths.id, { name: "demo", skill: 1, holds: [], stamina: 11 }, rng(7));
+}
+
 export async function createDemoAccount(kind: "learner" | "teacher"): Promise<string> {
   await deleteExpiredDemos();
   const classId = await sampleClassId();
-  return db.transaction(async (tx) => {
+  const id = await db.transaction(async (tx) => {
     const [u] = await tx
       .insert(s.users)
       .values({
@@ -56,4 +67,6 @@ export async function createDemoAccount(kind: "learner" | "teacher"): Promise<st
     await audit("demo.started", { actorUserId: u.id, entity: "user", entityId: u.id, metadata: { kind } }, tx);
     return u.id;
   });
+  if (kind === "learner") await preload(id);
+  return id;
 }
