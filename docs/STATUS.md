@@ -17,6 +17,7 @@ _Last updated: 2026-12-05. This page is the source of truth for what works. Noth
 | PWA | Manifest + icons (installable), service worker caching static assets and public pages, offline fallback page, offline banner; learner pages are never cached on the device | build |
 | Security basics | Secrets only in Vercel env; all learning writes server-side with ownership checks; other learners get 404 on someone else's session; zod validation at every action | integration + e2e |
 
+| WhatsApp channel (code complete, awaiting Meta credentials) | Meta WhatsApp Cloud API adapter written from the official docs; signed-webhook verification; one-time-code account linking from Settings (no phone numbers stored, only keyed hashes; BSUID support); LEARN / answer / NEXT / HINT / PROGRESS / UNLINK over the **same** engine and sessions as the web app; deduplicated retries; consent + audit records. **Not live until the Meta test-number credentials are added in Vercel** — see `docs/WHATSAPP_SETUP.md` | unit + integration + local webhook/browser check |
 | Integration readiness | Provider-neutral adapter ports (payments, messaging, AI, learning-platform partner), provider catalog with access status, registry with independent `<PREFIX>_MODE` switches (default `disabled`); core proven independent of every provider. **No external provider adapter exists.** See `docs/ECOSYSTEM_INTEGRATION.md` | unit |
 
 ## Not built yet (do not demo as working)
@@ -24,7 +25,7 @@ _Last updated: 2026-12-05. This page is the source of truth for what works. Noth
 - **Econet ecosystem integrations**: EcoCash payments, Econet A2P/SMS, EcoChat, Akello and zero-rated data are *not integrated*. They wait on confirmed access and commercial agreements. NEXORA has no Econet partnership or affiliation.
 
 - **CAIMEX AI tutoring** — no AI calls exist. All teaching content is pre-written. (Phase 5)
-- **WhatsApp** — no Meta integration, no account linking. UI shows "not available yet". (Phase 7)
+- **WhatsApp on a real phone**: the code is built and tested, but no message has been exchanged with Meta yet. That needs the app credentials (see `docs/WHATSAPP_SETUP.md`). Until then, Settings shows "Not available yet". Proactive WhatsApp reminders (template messages) are not built.
 - **Mathematics content** — topics are listed as "In preparation".
 - Shona / Ndebele lesson content (preference is stored; UI and lessons are English).
 - Saved-lessons offline mode and offline answer outbox.

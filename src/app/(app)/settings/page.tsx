@@ -8,6 +8,9 @@ import { MotionToggle } from "@/components/layout/motion-toggle";
 import { LockIcon, WhatsAppIcon } from "@/components/ui/icons";
 import { signOutAction } from "@/server/auth/actions";
 import { formatDate } from "@/lib/time";
+import { WhatsAppLink } from "@/components/layout/whatsapp-link";
+import { getWhatsAppLink } from "@/server/channels/linking";
+import { whatsappAvailable, whatsappDisplayNumber } from "@/server/channels/status";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -25,6 +28,8 @@ export default function SettingsPage() {
 async function Settings() {
   const user = await requireUser();
   const { profile, consents } = await getProfile(user.id);
+  const waOn = whatsappAvailable();
+  const waLink = waOn ? await getWhatsAppLink(user.id) : null;
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <Card>
@@ -39,11 +44,20 @@ async function Settings() {
             <h2 className="font-bold text-white">WhatsApp linking</h2>
           </div>
           <p className="mt-2 text-sm text-ink-300">
-            You’ll link WhatsApp with a short one-time code from this page — never by phone number alone — and continue the same lessons there.
+            Continue the same lessons on WhatsApp — same progress, same Mastery Passport. You link it with a one-time code from this page, never by phone
+            number alone.
           </p>
-          <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-gold-500/10 px-3 py-1 text-xs font-semibold text-gold-400">
-            <LockIcon className="h-3.5 w-3.5" /> Not available yet — WhatsApp is not connected in this release
-          </p>
+          {waOn ? (
+            <WhatsAppLink
+              linked={waLink ? { linkedAt: waLink.linkedAt.toISOString(), lastInboundAt: waLink.lastInboundAt?.toISOString() ?? null } : null}
+              number={whatsappDisplayNumber()}
+              minor={profile?.ageBand === "13-15"}
+            />
+          ) : (
+            <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-gold-500/10 px-3 py-1 text-xs font-semibold text-gold-400">
+              <LockIcon className="h-3.5 w-3.5" /> Not available yet — WhatsApp is not switched on for this deployment
+            </p>
+          )}
         </Card>
 
         <Card>
@@ -55,13 +69,19 @@ async function Settings() {
           <h2 className="font-bold text-white">Privacy</h2>
           <p className="mt-2 text-sm text-ink-300">
             NEXORA stores your first name, username, age group, learning preferences and your answers — only what’s needed to teach you.
-            We don’t collect your phone number, school or exact birthday.
+            We don’t collect your phone number, school or exact birthday — if you link WhatsApp, we keep only a protected reference, not the number.
           </p>
           <h3 className="mt-4 text-xs font-semibold uppercase tracking-wider text-ink-400">Consent on record</h3>
           <ul className="mt-2 space-y-1 text-sm text-ink-200">
             {consents.map((c) => (
               <li key={c.id}>
-                {c.consentType === "guardian" ? `Parent/guardian consent (${c.guardianName})` : c.consentType === "terms" ? "Terms of use" : "Privacy notice"} ·{" "}
+                {c.consentType === "guardian"
+                  ? `Parent/guardian consent (${c.guardianName})`
+                  : c.consentType === "terms"
+                    ? "Terms of use"
+                    : c.consentType === "whatsapp"
+                      ? `WhatsApp ${c.granted ? "linked" : "unlinked"}`
+                      : "Privacy notice"} ·{" "}
                 <span className="text-ink-400">
                   {c.version}, {formatDate(c.createdAt)}
                 </span>

@@ -1,5 +1,6 @@
 import "server-only";
 import { PROVIDERS, type ProviderDescriptor } from "./catalog";
+import { createWhatsAppCloudChannel } from "./whatsapp/cloud-api";
 import { IntegrationUnavailableError, type IntegrationKind, type IntegrationMode, type IntegrationStatus, type PortByKind } from "./ports";
 
 type Env = Record<string, string | undefined>;
@@ -7,9 +8,17 @@ type Factory<K extends IntegrationKind> = (env: Env, mode: Exclude<IntegrationMo
 
 /**
  * Adapter factories are registered here once an adapter is implemented against confirmed,
- * documented access. Today this map is intentionally empty: no external integration is live.
+ * documented access. Only WhatsApp Cloud API is implemented; every other provider waits for access.
  */
-const FACTORIES: { [id: string]: Factory<IntegrationKind> } = {};
+const FACTORIES: { [id: string]: Factory<IntegrationKind> } = {
+  whatsapp_cloud: (env) =>
+    createWhatsAppCloudChannel({
+      accessToken: env.WHATSAPP_ACCESS_TOKEN!,
+      appSecret: env.WHATSAPP_APP_SECRET!,
+      phoneNumberId: env.WHATSAPP_PHONE_NUMBER_ID!,
+      graphVersion: env.WHATSAPP_GRAPH_VERSION,
+    }),
+};
 
 function readMode(p: ProviderDescriptor, env: Env): IntegrationMode {
   const v = (env[`${p.envPrefix}_MODE`] ?? "disabled").toLowerCase();

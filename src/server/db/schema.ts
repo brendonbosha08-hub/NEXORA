@@ -410,3 +410,54 @@ export const rateLimits = pgTable("rate_limits", {
   windowStart: ts("window_start").notNull(),
   count: integer("count").notNull(),
 });
+
+/* ───────────────────────── Channels (WhatsApp) ───────────────────────── */
+
+/**
+ * Links a NEXORA learner to a WhatsApp identity. Only keyed HMACs of the WhatsApp identifiers are
+ * stored (business-scoped user ID and, when WhatsApp provides it, the phone number) — never the raw
+ * number. One learner ↔ one WhatsApp identity.
+ */
+export const channelLinks = pgTable("channel_links", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id")
+    .notNull()
+    .unique()
+    .references(() => users.id, { onDelete: "cascade" }),
+  channel: text("channel").notNull().default("whatsapp"),
+  bsuidHash: text("bsuid_hash").unique(),
+  phoneHash: text("phone_hash").unique(),
+  linkedAt: created(),
+  lastInboundAt: ts("last_inbound_at"),
+});
+
+/** One-time codes a signed-in learner creates in Settings and sends to NEXORA on WhatsApp. */
+export const channelLinkCodes = pgTable(
+  "channel_link_codes",
+  {
+    codeHash: text("code_hash").primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    expiresAt: ts("expires_at").notNull(),
+    usedAt: ts("used_at"),
+    createdAt: created(),
+  },
+  (t) => [index("channel_link_codes_user_idx").on(t.userId)],
+);
+
+/** Inbound provider events, deduplicated by the provider's own id (webhooks are retried for days). */
+export const integrationEvents = pgTable(
+  "integration_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    provider: text("provider").notNull(),
+    eventId: text("event_id").notNull(),
+    kind: text("kind").notNull(),
+    status: text("status").notNull().default("received"), // received | processed | ignored | failed
+    detail: text("detail"),
+    receivedAt: created(),
+    processedAt: ts("processed_at"),
+  },
+  (t) => [uniqueIndex("integration_events_provider_event").on(t.provider, t.eventId)],
+);

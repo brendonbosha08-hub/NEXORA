@@ -36,8 +36,19 @@ describe("integration registry", () => {
     expect(JSON.stringify(allIntegrationStatuses(env))).not.toContain("sk-secret-value");
   });
 
-  it("no provider is marked confirmed or implemented yet (nothing is claimed as live)", () => {
-    expect(PROVIDERS.filter((p) => p.access === "confirmed" || p.implemented)).toEqual([]);
+  it("only WhatsApp Cloud API is confirmed and implemented; no Econet-ecosystem provider is claimed", () => {
+    expect(PROVIDERS.filter((p) => p.access === "confirmed" || p.implemented).map((p) => p.id)).toEqual(["whatsapp_cloud"]);
+    for (const id of ["ecocash", "econet_a2p_sms", "ecochat", "akello"]) expect(PROVIDERS.find((p) => p.id === id)!.implemented).toBe(false);
+  });
+
+  it("WhatsApp is ready only with mode on and every credential present; live is refused outside production", () => {
+    const wa = PROVIDERS.find((p) => p.id === "whatsapp_cloud")!;
+    const creds = Object.fromEntries(wa.requiredEnv.map((k) => [k, "x".repeat(40)]));
+    expect(integrationStatus(wa, creds).ready).toBe(false); // disabled by default
+    expect(integrationStatus(wa, { WHATSAPP_MODE: "sandbox" }).reason).toMatch(/missing credentials/);
+    expect(integrationStatus(wa, { ...creds, WHATSAPP_MODE: "sandbox" }).ready).toBe(true);
+    expect(integrationStatus(wa, { ...creds, WHATSAPP_MODE: "live", VERCEL_ENV: "preview" }).ready).toBe(false);
+    expect(getIntegration("messaging", "whatsapp_cloud", { ...creds, WHATSAPP_MODE: "sandbox" })?.channel).toBe("whatsapp");
   });
 });
 

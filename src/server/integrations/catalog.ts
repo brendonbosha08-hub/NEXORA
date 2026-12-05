@@ -64,11 +64,12 @@ export const PROVIDERS: ProviderDescriptor[] = [
     kind: "messaging",
     name: "Meta WhatsApp Cloud API",
     envPrefix: "WHATSAPP",
-    requiredEnv: ["WHATSAPP_ACCESS_TOKEN", "WHATSAPP_APP_SECRET", "WHATSAPP_VERIFY_TOKEN", "WHATSAPP_PHONE_NUMBER_ID"],
-    access: "documented_unconfirmed",
+    requiredEnv: ["WHATSAPP_ACCESS_TOKEN", "WHATSAPP_APP_SECRET", "WHATSAPP_VERIFY_TOKEN", "WHATSAPP_PHONE_NUMBER_ID", "WHATSAPP_ID_HASH_KEY"],
+    access: "confirmed",
     officialSource: "https://developers.facebook.com/documentation/business-messaging/whatsapp/overview",
-    notes: "Network-independent channel (works on any mobile network with data). Phase 7 of the core plan.",
-    implemented: false,
+    notes:
+      "Self-serve Meta developer access; adapter built from the official Cloud API docs (Nov 2026). Sandbox = Meta's test business number (a handful of pre-registered recipients). Live use needs Meta business verification and a registered number. Network-independent: works on any mobile network with data.",
+    implemented: true,
   },
   {
     id: "caimex",

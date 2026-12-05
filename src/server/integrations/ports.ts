@@ -36,6 +36,13 @@ export class IntegrationUnavailableError extends Error {
   }
 }
 
+/** A webhook whose signature does not verify. Respond 401 and do not process it. */
+export class InvalidSignatureError extends Error {
+  constructor(public integrationId: string) {
+    super(`Invalid webhook signature for "${integrationId}"`);
+  }
+}
+
 /* ───────────────────────── Payments (e.g. EcoCash, future) ───────────────────────── */
 
 export type Money = { amountMinor: number; currency: "USD" | "ZWG" };
@@ -67,10 +74,21 @@ export interface PaymentProvider {
 
 /* ───────────────────────── Messaging (SMS/A2P, WhatsApp) ───────────────────────── */
 
+export type Recipient = {
+  /** E.164 phone number, when the channel provides one */
+  phone?: string;
+  /** provider-scoped user id (e.g. WhatsApp business-scoped user ID) when no phone number is available */
+  providerUserId?: string;
+};
+
+export type QuickReply = { id: string; title: string };
+
 export type OutboundMessage = {
-  /** E.164 number of a learner who has opted in to this channel */
-  to: string;
+  /** a learner who has opted in to this channel */
+  to: Recipient;
   text: string;
+  /** optional tap-to-reply choices; channels without buttons render them as text */
+  quickReplies?: QuickReply[];
   /** our idempotency key — the adapter must not send twice for the same key */
   messageKey: string;
   purpose: "otp" | "account_link" | "revision_reminder" | "learning_turn" | "transactional";
@@ -81,8 +99,16 @@ export type SendResult = { messageKey: string; providerMessageId?: string; accep
 export type InboundMessage = {
   channel: "sms" | "whatsapp";
   providerMessageId: string;
-  from: string;
+  /** sender's phone number, when the provider shares it */
+  from?: string;
+  /** sender's provider-scoped id (WhatsApp BSUID), when the provider shares it */
+  fromProviderUserId?: string;
+  /** typed text, or the title of a tapped quick reply */
   text: string;
+  /** id of a tapped quick reply, if any */
+  replyId?: string;
+  /** message types we don't handle (images, voice notes…) arrive with kind "unsupported" */
+  kind: "text" | "reply" | "unsupported";
   receivedAt: Date;
 };
 
@@ -92,8 +118,11 @@ export interface MessagingChannel {
   /** max characters per message segment the channel supports, for formatting lessons */
   readonly maxTextLength: number;
   send(msg: OutboundMessage): Promise<SendResult>;
-  /** verify signature + normalise; return null for non-message events (delivery receipts etc.) */
-  parseInbound?(req: Request): Promise<InboundMessage[] | null>;
+  /**
+   * Verify the provider signature over the raw body and normalise. Throws InvalidSignatureError when
+   * the signature is wrong; returns [] for events that carry no learner message (delivery receipts…).
+   */
+  parseInbound?(rawBody: string, headers: Headers): InboundMessage[];
 }
 
 /* ───────────────────────── AI models (CAIMEX primary; others only if documented) ───────────────────────── */
