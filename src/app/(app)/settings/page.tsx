@@ -13,6 +13,8 @@ import { getWhatsAppLink } from "@/server/channels/linking";
 import { whatsappAvailable, whatsappDisplayNumber } from "@/server/channels/status";
 import { ClassJoinForm } from "@/components/layout/class-join";
 import { ChangePasswordForm, DeleteAccountForm } from "@/components/account/account-controls";
+import { ReminderSettings } from "@/components/reminders/reminder-settings";
+import { getReminderState, REMINDER_TIME } from "@/server/reminders/reminders";
 import { leaveClassAction } from "@/server/classes/actions";
 import { db } from "@/server/db/client";
 import { classes, classMembers } from "@/server/db/schema";
@@ -36,6 +38,7 @@ async function Settings() {
   const { profile, consents } = await getProfile(user.id);
   const waOn = whatsappAvailable();
   const waLink = waOn ? await getWhatsAppLink(user.id) : null;
+  const reminders = await getReminderState(user.id);
   const myClasses = await db
     .select({ id: classes.id, name: classes.name })
     .from(classMembers)
@@ -91,6 +94,16 @@ async function Settings() {
             </ul>
           )}
           <ClassJoinForm />
+        </Card>
+
+        <Card>
+          <h2 className="font-bold text-white">Study reminders</h2>
+          <p className="mt-2 text-sm text-ink-300">
+            Off unless you turn them on. At most one notification a day, at {REMINDER_TIME} (Harare time), and only on days you haven&apos;t studied
+            yet. No messages about losing streaks, and you can turn them off any time.
+          </p>
+          <ReminderSettings enabled={reminders.enabled && reminders.devices > 0} publicKey={reminders.publicKey} />
+          <p className="mt-3 text-xs text-ink-400">Reminders come to this browser or installed app. WhatsApp reminders aren&apos;t available yet.</p>
         </Card>
 
         <Card>

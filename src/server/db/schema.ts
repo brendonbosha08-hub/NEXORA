@@ -556,3 +556,32 @@ export const outboundMessages = pgTable(
   },
   (t) => [index("outbound_messages_status_idx").on(t.status, t.createdAt)],
 );
+
+/* ───────────────────────── Study reminders (opt-in) ───────────────────────── */
+
+/** A learner's reminder choice. No row (or enabled=false) means no reminders: they are strictly opt-in. */
+export const reminderPreferences = pgTable("reminder_preferences", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  enabled: boolean("enabled").notNull().default(false),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+
+/** Browser push subscriptions (one per device the learner turned reminders on from). */
+export const pushSubscriptions = pgTable(
+  "push_subscriptions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    endpoint: text("endpoint").notNull().unique(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    userAgent: text("user_agent"),
+    createdAt: created(),
+    lastSentAt: ts("last_sent_at"),
+  },
+  (t) => [index("push_subscriptions_user_idx").on(t.userId)],
+);

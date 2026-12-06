@@ -7,6 +7,8 @@ import { ButtonLink } from "@/components/ui/button";
 import { MasteryBadge, MASTERY_LABEL } from "@/components/learning/mastery-badge";
 import { formatDate } from "@/lib/time";
 import { MASTERY_CONFIG, MASTERY_RULES_VERSION } from "@/server/learning/mastery";
+import { getProgressTrend } from "@/server/learning/trend";
+import { TrendCharts } from "@/components/progress/trend-charts";
 
 export const metadata: Metadata = { title: "Progress & Mastery Passport" };
 
@@ -25,7 +27,8 @@ export default function ProgressPage() {
 
 async function Passport() {
   const user = await requireUser();
-  const topics = await getPassport(user.id);
+  const [topics, trend] = await Promise.all([getPassport(user.id), getProgressTrend(user.id)]);
+  const totalObjectives = topics.reduce((n, t) => n + t.objectives.length, 0);
   const any = topics.some((t) => t.objectives.some((o) => o.answers.length));
   if (!any)
     return (
@@ -36,6 +39,13 @@ async function Passport() {
 
   return (
     <div className="space-y-8">
+      <Card>
+        <h2 className="font-bold text-white">Your last 8 weeks</h2>
+        <p className="mt-1 text-xs text-ink-400">Built from your saved answers and mastery changes, on the web and WhatsApp. Tap a week for details.</p>
+        <div className="mt-4">
+          <TrendCharts weeks={trend} totalObjectives={totalObjectives} />
+        </div>
+      </Card>
       {topics.map((t) => (
         <section key={t.topic.id} aria-labelledby={`t-${t.topic.id}`}>
           <h2 id={`t-${t.topic.id}`} className="mb-3 text-lg font-bold text-white">

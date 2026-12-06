@@ -1,3 +1,4 @@
+import { InstallPrompt } from "@/components/layout/install-prompt";
 import { Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
@@ -41,6 +42,8 @@ async function Dashboard() {
         <h1 className="text-3xl font-extrabold text-white">{user.displayName} 👋</h1>
         <p className="mt-1 text-ink-300">Keep going — understanding grows one step at a time.</p>
       </div>
+
+      <InstallPrompt />
 
       <TodayCard
         streak={streak}

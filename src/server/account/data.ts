@@ -52,6 +52,11 @@ export async function exportLearnerData(userId: string) {
     .from(s.questionReports)
     .innerJoin(s.questions, eq(s.questions.id, s.questionReports.questionId))
     .where(eq(s.questionReports.reporterId, userId));
+  const [reminders] = await db.select({ enabled: s.reminderPreferences.enabled, updatedAt: s.reminderPreferences.updatedAt }).from(s.reminderPreferences).where(eq(s.reminderPreferences.userId, userId));
+  const reminderDevices = await db
+    .select({ device: s.pushSubscriptions.userAgent, addedAt: s.pushSubscriptions.createdAt, lastSentAt: s.pushSubscriptions.lastSentAt })
+    .from(s.pushSubscriptions)
+    .where(eq(s.pushSubscriptions.userId, userId));
   const activity = await db
     .select({ action: s.auditEvents.action, at: s.auditEvents.createdAt })
     .from(s.auditEvents)
@@ -74,6 +79,7 @@ export async function exportLearnerData(userId: string) {
     mastery: mastery.map((m) => ({ ...m.record, objectiveCode: m.objective })),
     masteryEvents,
     questionReports: reports,
+    reminders: { enabled: reminders?.enabled ?? false, updatedAt: reminders?.updatedAt ?? null, devices: reminderDevices },
     activityLog: activity,
   };
 }
